@@ -1,0 +1,15 @@
+balloon,part_no,description,type,puzzle_key,mates_to,qty,x_mm,y_mm,z_mm,key_dims_mm,material_notes,mate
+1,RWT-BB-600,Optical breadboard,STRUCTURE,SOCKETS (all stations),Datum base,1,300,150,10,600x300x20 M6 grid 25,Aluminum or steel optical plate,Datum
+2,RWT-SS-001,Solar simulator housing,SOURCE,PEG S1,Board socket S1 @ X60,1,60,150,100,80x120x100 port D40x15,Commercial Class AAA preferred,S1
+3,RWT-SH-ND,Shutter and ND wheel,SOURCE,PEG S2,Board socket S2 @ X130,1,130,150,100,16x80x80 wheel D70,Opaque shutter + calibrated ND,S2
+4,RWT-FR-068,Primary Fresnel and mount,OPTICS,PEG S3,Board socket S3 @ X220,1,220,150,100,clear D68 ring D90 post D12,PMMA/glass Fresnel >=50 clear,S3
+5,RWT-OBJ-NA,Secondary objective,OPTICS,PEG S4,Board socket S4 @ X340,1,340,150,100,body D28x45 nose D20,High-NA or RMS microscope obj,S4
+6,RWT-XY-070,XY translation stage,SAMPLE,PEG S5 + dovetail F + bayonet F,Board S5; plates; dish,1,410,150,85,base 70x70x12 micrometers D10,um resolution preferred,S5
+7,RWT-DISH-35,Optical-bottom dish,SAMPLE,BAYONET 3-LUG M,Stage bayonet female,several,410,150,92,OD35 ID31 H8,Glass #1.5 or optical-bottom plastic,S5
+8,RWT-HP-080,Uniform heat panel 4x4,THERMAL,PEG S5a,Board socket S5a @ (410,205),1,410,150,155,80x80x10 boom 12x55x8,Equal emitter cells,S5a
+9,RWT-LP-004,Side light plate -Y,THERMAL,PEG S5bL + dovetail M + fan F,Board S5bL; stage; fan,1,410,104,100,~88x4x94,Luminous/reflective encasement,S5b
+9,RWT-LP-004,Side light plate +Y,THERMAL,PEG S5bR + dovetail M,Board S5bR; stage,1,410,196,100,~88x4x94,Luminous/reflective encasement,S5b
+10,RWT-FAN-036,Opening axial fan,THERMAL,FLANGE PEG S5c,Plate -Y opening only,1,410,104,108,shroud D36 depth 12,DC axial; grill required,S5c
+11,RWT-DUMP-01,Beam dump,SAFETY,PEG S6,Board socket S6 @ X500,1,500,150,100,wedge ~50 on post D12,High absorptance non-reflective,S6
+12,RWT-PM-001,Power meter and sensor head,METROLOGY,PEG M1,Board socket M1 @ (410,40),1,410,40,32,console 50x70x25 head D25,Calibrated UV-NIR,M1
+13,RWT-RAIL,Enclosure rail set,STRUCTURE,CORNER CLIPS,Board corners,1,—,—,180,frame ~160 above board,Black anodized preferred,S0

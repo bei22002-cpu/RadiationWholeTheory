@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RWT-OB-001-3D — Technical 3D · Front & Side</title>
+  <style>
+    :root {
+      --ink: #0b1a24;
+      --paper: #f3efe4;
+      --line: #1a3a4a;
+      --muted: #5a6a72;
+      --accent: #8b1e1e;
+      --struct: #4a5560;
+      --source: #b0892e;
+      --optics: #2a7a9a;
+      --sample: #3d7a5a;
+      --thermal: #c45c2a;
+      --safety: #2a2a2e;
+      --metro: #2f6b55;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #1e2428; color: var(--paper);
+      font-family: "IBM Plex Mono", Consolas, monospace; }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      grid-template-rows: auto 1fr auto;
+      height: 100%;
+    }
+    header {
+      grid-column: 1 / -1;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;
+      padding: 0.55rem 0.85rem;
+      background: var(--paper); color: var(--ink);
+      border-bottom: 2px solid var(--ink);
+    }
+    header h1 { margin: 0; font-size: 0.95rem; letter-spacing: 0.04em; text-transform: uppercase; }
+    header .meta { font-size: 0.7rem; color: var(--muted); }
+    header a, header button {
+      font: inherit; font-size: 0.7rem; cursor: pointer;
+      background: var(--ink); color: var(--paper); border: none;
+      padding: 0.3rem 0.55rem; text-decoration: none;
+    }
+    header button.active { background: var(--accent); }
+    header a.secondary { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+    #viewports {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px; background: var(--ink); min-height: 0;
+    }
+    .vp {
+      position: relative; background: #d8d2c4; min-height: 0;
+    }
+    .vp canvas { display: block; width: 100%; height: 100%; }
+    .vp .tag {
+      position: absolute; left: 0.5rem; top: 0.5rem;
+      background: rgba(11,26,36,0.88); color: var(--paper);
+      font-size: 0.68rem; letter-spacing: 0.08em; padding: 0.25rem 0.45rem;
+      text-transform: uppercase;
+    }
+    .vp .hint {
+      position: absolute; right: 0.5rem; bottom: 0.5rem;
+      font-size: 0.62rem; color: #3a4a52; background: rgba(243,239,228,0.85);
+      padding: 0.2rem 0.4rem;
+    }
+    aside {
+      background: var(--paper); color: var(--ink);
+      border-left: 2px solid var(--ink);
+      display: flex; flex-direction: column; min-height: 0;
+    }
+    aside h2 {
+      margin: 0; padding: 0.55rem 0.7rem; font-size: 0.72rem;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      border-bottom: 1px solid var(--line);
+    }
+    .types {
+      display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0.5rem 0.65rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .types button {
+      font: inherit; font-size: 0.62rem; cursor: pointer;
+      border: 1px solid var(--line); background: #efe9db; color: var(--ink);
+      padding: 0.2rem 0.4rem;
+    }
+    .types button.on { color: #fff; border-color: transparent; }
+    .types button[data-type="STRUCTURE"].on { background: var(--struct); }
+    .types button[data-type="SOURCE"].on { background: var(--source); }
+    .types button[data-type="OPTICS"].on { background: var(--optics); }
+    .types button[data-type="SAMPLE"].on { background: var(--sample); }
+    .types button[data-type="THERMAL"].on { background: var(--thermal); }
+    .types button[data-type="SAFETY"].on { background: var(--safety); }
+    .types button[data-type="METROLOGY"].on { background: var(--metro); }
+    .parts { overflow: auto; flex: 1; }
+    .part {
+      display: grid; grid-template-columns: 28px 1fr; gap: 0.35rem;
+      padding: 0.45rem 0.65rem; border-bottom: 1px solid #d0c8b4;
+      cursor: pointer; font-size: 0.68rem; line-height: 1.35;
+    }
+    .part:hover, .part.sel { background: #e4dcc8; }
+    .part .bal {
+      width: 22px; height: 22px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 700; font-size: 0.65rem;
+    }
+    .part .pn { font-weight: 700; }
+    .part .ty { font-size: 0.6rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.85; }
+    footer {
+      grid-column: 1 / -1;
+      background: var(--paper); color: var(--ink);
+      border-top: 2px solid var(--ink);
+      padding: 0.4rem 0.85rem; font-size: 0.65rem;
+    }
+    #isoBar {
+      display: none; position: relative; background: #d8d2c4; min-height: 0;
+    }
+    body.show-iso #viewports { grid-template-columns: 1fr 1fr 1fr; }
+    body.show-iso #isoBar { display: block; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; }
+      #viewports { min-height: 42vh; }
+      aside { border-left: none; border-top: 2px solid var(--ink); max-height: 40vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <header>
+      <h1>Technical 3D — Front &amp; Side</h1>
+      <span class="meta">RWT-OB-001-3D · parts + types · matches blueprint sheet</span>
+      <button type="button" data-cam="front" class="active">Front elev.</button>
+      <button type="button" data-cam="side">Side elev.</button>
+      <button type="button" data-cam="both" id="bothBtn">Both (default)</button>
+      <button type="button" data-cam="iso">+ Iso</button>
+      <a class="secondary" href="blueprint_sheet.html">2D blueprint sheet</a>
+      <a class="secondary" href="WORKING_BLUEPRINT.md">Blueprint text</a>
+      <a class="secondary" href="parts_schedule.csv">Parts CSV</a>
+    </header>
+
+    <div id="viewports">
+      <div class="vp" id="vpFront">
+        <div class="tag">Front elevation · looking +Y</div>
+        <canvas id="cFront"></canvas>
+        <div class="hint">Orthographic · along beam (+X right)</div>
+      </div>
+      <div class="vp" id="vpSide">
+        <div class="tag">Side elevation · looking −X at S5</div>
+        <canvas id="cSide"></canvas>
+        <div class="hint">Orthographic · sample enclosure cross-section</div>
+      </div>
+      <div class="vp" id="isoBar">
+        <div class="tag">Isometric reference</div>
+        <canvas id="cIso"></canvas>
+        <div class="hint">Drag to orbit</div>
+      </div>
+    </div>
+
+    <aside>
+      <h2>Parts &amp; types</h2>
+      <div class="types" id="typeFilters"></div>
+      <div class="parts" id="partsList"></div>
+    </aside>
+
+    <footer>
+      Click a part to highlight in both views. Types: STRUCTURE · SOURCE · OPTICS · SAMPLE · THERMAL · SAFETY · METROLOGY.
+      Geometry aligned to stations S1–S6 from WORKING_BLUEPRINT.md.
+    </footer>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+    const TYPE_COLORS = {
+      STRUCTURE: 0x4a5560,
+      SOURCE: 0xb0892e,
+      OPTICS: 0x2a7a9a,
+      SAMPLE: 0x3d7a5a,
+      THERMAL: 0xc45c2a,
+      SAFETY: 0x2a2a2e,
+      METROLOGY: 0x2f6b55,
+    };
+
+    /** Blueprint parts with types (authoritative for this technical 3D) */
+    const PARTS = [
+      { balloon: 1, part_no: "RWT-BB-600", name: "Optical breadboard", type: "STRUCTURE", station: "S0", dims: "600×300×20" },
+      { balloon: 13, part_no: "RWT-RAIL", name: "Enclosure rail set", type: "STRUCTURE", station: "S0", dims: "frame ~160H" },
+      { balloon: 2, part_no: "RWT-SS-001", name: "Solar simulator housing", type: "SOURCE", station: "S1", dims: "80×120×100" },
+      { balloon: 3, part_no: "RWT-SH-ND", name: "Shutter + ND wheel", type: "SOURCE", station: "S2", dims: "wheel Ø70" },
+      { balloon: 4, part_no: "RWT-FR-068", name: "Primary Fresnel + mount", type: "OPTICS", station: "S3", dims: "clear Ø68" },
+      { balloon: 5, part_no: "RWT-OBJ-NA", name: "Secondary objective", type: "OPTICS", station: "S4", dims: "Ø28×45" },
+      { balloon: 6, part_no: "RWT-XY-070", name: "XY translation stage", type: "SAMPLE", station: "S5", dims: "70×70×12" },
+      { balloon: 7, part_no: "RWT-DISH-35", name: "Optical-bottom dish", type: "SAMPLE", station: "S5", dims: "Ø35" },
+      { balloon: 8, part_no: "RWT-HP-080", name: "Uniform heat panel 4×4", type: "THERMAL", station: "S5a", dims: "80×80×10" },
+      { balloon: 9, part_no: "RWT-LP-004", name: "Side light plates", type: "THERMAL", station: "S5b", dims: "t=4 pair" },
+      { balloon: 10, part_no: "RWT-FAN-036", name: "Opening axial fan", type: "THERMAL", station: "S5c", dims: "Ø36×12" },
+      { balloon: 11, part_no: "RWT-DUMP-01", name: "Beam dump", type: "SAFETY", station: "S6", dims: "wedge + post" },
+      { balloon: 12, part_no: "RWT-PM-001", name: "Power meter + head", type: "METROLOGY", station: "M1", dims: "50×70×25" },
+    ];
+
+    const BENCH_L = 600, BENCH_W = 300, BENCH_T = 20, BEAM_Y = 100, MID = 150;
+    const meshesByBalloon = new Map();
+    let selected = null;
+    const activeTypes = new Set(Object.keys(TYPE_COLORS));
+
+    function matFor(type, emissive = 0) {
+      return new THREE.MeshStandardMaterial({
+        color: TYPE_COLORS[type],
+        metalness: 0.35,
+        roughness: 0.45,
+        emissive: emissive ? TYPE_COLORS[type] : 0x000000,
+        emissiveIntensity: emissive,
+      });
+    }
+
+    function edge(mesh) {
+      const e = new THREE.LineSegments(
+        new THREE.EdgesGeometry(mesh.geometry),
+        new THREE.LineBasicMaterial({ color: 0x0b1a24, transparent: true, opacity: 0.55 })
+      );
+      mesh.add(e);
+      return mesh;
+    }
+
+    function label2d(balloon, type) {
+      const el = document.createElement("div");
+      el.className = "lab";
+      el.textContent = String(balloon);
+      el.style.cssText = `
+        width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+        font:700 11px Consolas,monospace;color:#fff;background:#${TYPE_COLORS[type].toString(16).padStart(6,"0")};
+        border:1px solid #0b1a24;pointer-events:none;
+      `;
+      return new CSS2DObject(el);
+    }
+
+    function register(balloon, mesh, labelPos) {
+      mesh.userData.balloon = balloon;
+      if (!meshesByBalloon.has(balloon)) meshesByBalloon.set(balloon, []);
+      meshesByBalloon.get(balloon).push(mesh);
+      const part = PARTS.find((p) => p.balloon === balloon);
+      if (part && labelPos) {
+        const lab = label2d(balloon, part.type);
+        lab.position.copy(labelPos);
+        mesh.add(lab);
+      }
+      return mesh;
+    }
+
+    function buildAssembly(scene) {
+      const hemi = new THREE.HemisphereLight(0xf5f0e6, 0x3a4048, 1.05);
+      scene.add(hemi);
+      const key = new THREE.DirectionalLight(0xffffff, 0.85);
+      key.position.set(200, 400, 200);
+      scene.add(key);
+
+      // 1 breadboard
+      const board = edge(new THREE.Mesh(
+        new THREE.BoxGeometry(BENCH_L, BENCH_T, BENCH_W),
+        matFor("STRUCTURE")
+      ));
+      board.position.set(BENCH_L / 2, BENCH_T / 2, MID);
+      scene.add(register(1, board, new THREE.Vector3(0, 18, 0)));
+
+      // 13 rails (simplified)
+      for (const z of [12, BENCH_W - 12]) {
+        for (const [x, y, sx, sy] of [
+          [10, BENCH_T, BENCH_L - 20, 6],
+          [10, BENCH_T + 160, BENCH_L - 20, 6],
+          [10, BENCH_T, 6, 160],
+          [BENCH_L - 16, BENCH_T, 6, 160],
+        ]) {
+          const r = edge(new THREE.Mesh(new THREE.BoxGeometry(sx, sy === 160 ? 160 : 6, 6), matFor("STRUCTURE")));
+          r.position.set(x + (sx === 6 ? 3 : sx / 2), y + (sy === 160 ? 80 : 3), z);
+          scene.add(register(13, r, null));
+        }
+      }
+      const railLab = new THREE.Object3D();
+      railLab.position.set(30, BENCH_T + 170, MID);
+      scene.add(register(13, railLab, new THREE.Vector3(0, 0, 0)));
+
+      // 2 simulator
+      const sim = edge(new THREE.Mesh(new THREE.BoxGeometry(80, 100, 120), matFor("SOURCE")));
+      sim.position.set(60, BEAM_Y, MID);
+      scene.add(register(2, sim, new THREE.Vector3(0, 58, 0)));
+      const port = edge(new THREE.Mesh(new THREE.CylinderGeometry(20, 20, 15, 24), matFor("SOURCE")));
+      port.rotation.z = Math.PI / 2;
+      port.position.set(105, BEAM_Y, MID);
+      scene.add(register(2, port, null));
+
+      // 3 shutter/ND
+      const sh = edge(new THREE.Mesh(new THREE.BoxGeometry(16, 80, 80), matFor("SOURCE")));
+      sh.position.set(130, BEAM_Y, MID);
+      scene.add(register(3, sh, new THREE.Vector3(0, 50, 0)));
+      const wheel = edge(new THREE.Mesh(new THREE.CylinderGeometry(35, 35, 6, 32), matFor("SOURCE")));
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(130, BEAM_Y, MID);
+      scene.add(register(3, wheel, null));
+
+      // 4 fresnel
+      const frPost = edge(new THREE.Mesh(new THREE.CylinderGeometry(6, 6, BEAM_Y - BENCH_T - 6, 16), matFor("OPTICS")));
+      frPost.position.set(220, (BEAM_Y + BENCH_T) / 2, MID);
+      scene.add(register(4, frPost, null));
+      const fr = edge(new THREE.Mesh(new THREE.CylinderGeometry(34, 34, 4, 32), matFor("OPTICS")));
+      fr.position.set(220, BEAM_Y, MID);
+      scene.add(register(4, fr, new THREE.Vector3(0, 42, 0)));
+
+      // 5 objective
+      const obPost = edge(new THREE.Mesh(new THREE.CylinderGeometry(6, 6, BEAM_Y - BENCH_T - 14, 16), matFor("OPTICS")));
+      obPost.position.set(340, (BEAM_Y + BENCH_T) / 2 - 4, MID);
+      scene.add(register(5, obPost, null));
+      const obj = edge(new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 45, 24), matFor("OPTICS")));
+      obj.rotation.z = Math.PI / 2;
+      obj.position.set(340, BEAM_Y, MID);
+      scene.add(register(5, obj, new THREE.Vector3(0, 28, 0)));
+
+      // 6 stage + 7 dish
+      const stPost = edge(new THREE.Mesh(new THREE.CylinderGeometry(8, 8, BEAM_Y - 35 - BENCH_T, 16), matFor("SAMPLE")));
+      stPost.position.set(410, (BEAM_Y - 20 + BENCH_T) / 2, MID);
+      scene.add(register(6, stPost, null));
+      const stage = edge(new THREE.Mesh(new THREE.BoxGeometry(70, 12, 70), matFor("SAMPLE")));
+      stage.position.set(410, BEAM_Y - 20, MID);
+      scene.add(register(6, stage, new THREE.Vector3(40, 10, 0)));
+      const dish = edge(new THREE.Mesh(new THREE.CylinderGeometry(17.5, 17.5, 8, 32), matFor("SAMPLE")));
+      dish.position.set(410, BEAM_Y - 6, MID);
+      scene.add(register(7, dish, new THREE.Vector3(0, 16, 0)));
+
+      // 8 heat panel
+      const hpPost = edge(new THREE.Mesh(new THREE.CylinderGeometry(7, 7, BEAM_Y + 55 - BENCH_T - 5, 16), matFor("THERMAL")));
+      hpPost.position.set(410, (BEAM_Y + 55 + BENCH_T) / 2, MID + 55);
+      scene.add(register(8, hpPost, null));
+      const boom = edge(new THREE.Mesh(new THREE.BoxGeometry(12, 8, 55), matFor("THERMAL")));
+      boom.position.set(410, BEAM_Y + 51, MID + 27);
+      scene.add(register(8, boom, null));
+      const panel = edge(new THREE.Mesh(new THREE.BoxGeometry(80, 10, 80), matFor("THERMAL")));
+      panel.position.set(410, BEAM_Y + 55, MID);
+      scene.add(register(8, panel, new THREE.Vector3(0, 18, 0)));
+
+      // 9 light plates
+      const clear = 46;
+      for (const [z, sign] of [[MID - clear, -1], [MID + clear, 1]]) {
+        const pl = edge(new THREE.Mesh(new THREE.BoxGeometry(88, 94, 4), matFor("THERMAL")));
+        pl.position.set(410, BEAM_Y + 5, z);
+        scene.add(register(9, pl, sign < 0 ? new THREE.Vector3(-50, 40, 0) : new THREE.Vector3(50, 40, 0)));
+      }
+
+      // 10 fan at opening
+      const fan = edge(new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 12, 24), matFor("THERMAL")));
+      fan.rotation.x = Math.PI / 2;
+      fan.position.set(410, BEAM_Y + 8, MID - clear - 6);
+      scene.add(register(10, fan, new THREE.Vector3(0, 0, -22)));
+
+      // 11 dump
+      const dump = edge(new THREE.Mesh(new THREE.BoxGeometry(40, 50, 40), matFor("SAFETY")));
+      dump.position.set(500, BEAM_Y, MID);
+      scene.add(register(11, dump, new THREE.Vector3(0, 40, 0)));
+      const dpost = edge(new THREE.Mesh(new THREE.CylinderGeometry(6, 6, BEAM_Y - 25 - BENCH_T, 12), matFor("SAFETY")));
+      dpost.position.set(500, (BEAM_Y - 10 + BENCH_T) / 2, MID);
+      scene.add(register(11, dpost, null));
+
+      // 12 power meter
+      const pm = edge(new THREE.Mesh(new THREE.BoxGeometry(50, 25, 70), matFor("METROLOGY")));
+      pm.position.set(410, BENCH_T + 12, 55);
+      scene.add(register(12, pm, new THREE.Vector3(0, 22, 0)));
+
+      // beam CL helper
+      const cl = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(20, BEAM_Y, MID),
+          new THREE.Vector3(520, BEAM_Y, MID),
+        ]),
+        new THREE.LineDashedMaterial({ color: 0x2a6a7a, dashSize: 8, gapSize: 6 })
+      );
+      cl.computeLineDistances();
+      scene.add(cl);
+    }
+
+    function makeView(canvas, mode) {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xd8d2c4);
+      buildAssembly(scene);
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      const labelRenderer = new CSS2DRenderer();
+      labelRenderer.domElement.style.position = "absolute";
+      labelRenderer.domElement.style.inset = "0";
+      labelRenderer.domElement.style.pointerEvents = "none";
+      canvas.parentElement.appendChild(labelRenderer.domElement);
+
+      let camera;
+      let controls = null;
+      if (mode === "front") {
+        camera = new THREE.OrthographicCamera(-380, 380, 220, -80, 0.1, 5000);
+        camera.position.set(300, 110, 900);
+        camera.lookAt(300, 90, MID);
+        camera.up.set(0, 1, 0);
+      } else if (mode === "side") {
+        camera = new THREE.OrthographicCamera(-220, 220, 240, -60, 0.1, 5000);
+        camera.position.set(1100, 120, MID);
+        camera.lookAt(410, 100, MID);
+        camera.up.set(0, 1, 0);
+      } else {
+        camera = new THREE.PerspectiveCamera(40, 1, 1, 5000);
+        camera.position.set(520, 340, 620);
+        controls = new OrbitControls(camera, canvas);
+        controls.target.set(320, 90, MID);
+        controls.enableDamping = true;
+      }
+
+      function resize() {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        if (!w || !h) return;
+        renderer.setSize(w, h, false);
+        labelRenderer.setSize(w, h);
+        if (camera.isOrthographicCamera) {
+          const aspect = w / h;
+          const frustH = mode === "front" ? 300 : 300;
+          const frustW = frustH * aspect;
+          camera.left = -frustW / 2;
+          camera.right = frustW / 2;
+          camera.top = frustH / 2;
+          camera.bottom = -frustH / 2;
+          if (mode === "front") {
+            camera.position.set(300, 100, 900);
+            camera.lookAt(300, 90, MID);
+          } else if (mode === "side") {
+            camera.position.set(1100, 110, MID);
+            camera.lookAt(410, 95, MID);
+          }
+          camera.updateProjectionMatrix();
+        } else {
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+        }
+      }
+
+      return { scene, camera, renderer, labelRenderer, controls, resize, mode };
+    }
+
+    const views = [
+      makeView(document.getElementById("cFront"), "front"),
+      makeView(document.getElementById("cSide"), "side"),
+      makeView(document.getElementById("cIso"), "iso"),
+    ];
+
+    // Rebuild meshesByBalloon only from first scene for highlight sync — each view has own meshes.
+    // Better approach: highlight by balloon across all views
+    function setHighlight(balloon) {
+      selected = balloon;
+      document.querySelectorAll(".part").forEach((el) => {
+        el.classList.toggle("sel", Number(el.dataset.balloon) === balloon);
+      });
+      for (const v of views) {
+        v.scene.traverse((obj) => {
+          if (!obj.isMesh || !obj.userData.balloon) return;
+          const on = obj.userData.balloon === balloon;
+          const part = PARTS.find((p) => p.balloon === obj.userData.balloon);
+          if (!part || !obj.material || !obj.material.color) return;
+          const visible = activeTypes.has(part.type);
+          obj.visible = visible;
+          obj.material.emissiveIntensity = on ? 0.55 : 0;
+          obj.material.opacity = visible ? 1 : 0.15;
+          obj.material.transparent = !visible;
+        });
+      }
+    }
+
+    function applyTypeFilter() {
+      for (const v of views) {
+        v.scene.traverse((obj) => {
+          if (!obj.isMesh || !obj.userData.balloon) return;
+          const part = PARTS.find((p) => p.balloon === obj.userData.balloon);
+          if (!part) return;
+          obj.visible = activeTypes.has(part.type);
+        });
+      }
+    }
+
+    // UI parts list
+    const list = document.getElementById("partsList");
+    PARTS.forEach((p) => {
+      const row = document.createElement("div");
+      row.className = "part";
+      row.dataset.balloon = p.balloon;
+      row.innerHTML = `
+        <div class="bal" style="background:#${TYPE_COLORS[p.type].toString(16).padStart(6,"0")}">${p.balloon}</div>
+        <div>
+          <div class="pn">${p.part_no}</div>
+          <div>${p.name}</div>
+          <div class="ty">${p.type} · ${p.station} · ${p.dims}</div>
+        </div>`;
+      row.addEventListener("click", () => setHighlight(p.balloon));
+      list.appendChild(row);
+    });
+
+    const filters = document.getElementById("typeFilters");
+    Object.keys(TYPE_COLORS).forEach((t) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.type = t;
+      b.className = "on";
+      b.textContent = t;
+      b.addEventListener("click", () => {
+        if (activeTypes.has(t)) activeTypes.delete(t);
+        else activeTypes.add(t);
+        b.classList.toggle("on", activeTypes.has(t));
+        applyTypeFilter();
+        if (selected) setHighlight(selected);
+      });
+      filters.appendChild(b);
+    });
+
+    // camera mode buttons
+    document.querySelectorAll("header button[data-cam]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("header button[data-cam]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const mode = btn.dataset.cam;
+        document.body.classList.toggle("show-iso", mode === "iso");
+        const front = document.getElementById("vpFront");
+        const side = document.getElementById("vpSide");
+        if (mode === "front") {
+          front.style.display = "block";
+          side.style.display = "none";
+          document.getElementById("viewports").style.gridTemplateColumns = "1fr";
+        } else if (mode === "side") {
+          front.style.display = "none";
+          side.style.display = "block";
+          document.getElementById("viewports").style.gridTemplateColumns = "1fr";
+        } else if (mode === "both") {
+          front.style.display = "block";
+          side.style.display = "block";
+          document.getElementById("viewports").style.gridTemplateColumns = "1fr 1fr";
+        } else {
+          front.style.display = "block";
+          side.style.display = "block";
+        }
+        views.forEach((v) => v.resize());
+      });
+    });
+
+    function frame() {
+      for (const v of views) {
+        v.resize();
+        if (v.controls) v.controls.update();
+        v.renderer.render(v.scene, v.camera);
+        v.labelRenderer.render(v.scene, v.camera);
+      }
+      requestAnimationFrame(frame);
+    }
+    window.addEventListener("resize", () => views.forEach((v) => v.resize()));
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

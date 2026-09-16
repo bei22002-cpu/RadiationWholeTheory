@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Radiation Whole Theory — Optical Bench 3D</title>
+  <style>
+    :root {
+      --bg0: #1a1f24;
+      --bg1: #2a333c;
+      --ink: #e8eef2;
+      --muted: #9aabb8;
+      --accent: #c4a35a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg0); color: var(--ink);
+      font-family: "Segoe UI", "IBM Plex Sans", system-ui, sans-serif; }
+    #c { display: block; width: 100%; height: 100%; }
+    .hud {
+      position: fixed; left: 1.25rem; top: 1.25rem; max-width: 22rem;
+      background: linear-gradient(160deg, rgba(42,51,60,0.92), rgba(26,31,36,0.88));
+      border: 1px solid rgba(196,163,90,0.35); padding: 1rem 1.1rem;
+      backdrop-filter: blur(8px);
+    }
+    .hud h1 {
+      margin: 0 0 0.35rem; font-size: 1.05rem; font-weight: 600;
+      letter-spacing: 0.02em; color: var(--accent);
+    }
+    .hud p { margin: 0 0 0.75rem; font-size: 0.82rem; line-height: 1.45; color: var(--muted); }
+    .hud ul { margin: 0; padding-left: 1.1rem; font-size: 0.78rem; color: var(--ink); line-height: 1.55; }
+    .hint {
+      position: fixed; right: 1.25rem; bottom: 1.25rem;
+      font-size: 0.75rem; color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <aside class="hud">
+    <h1>Stage 2 optical bench</h1>
+    <p>Tool to form and measure a cell-scale solar focus before any live-cell work.</p>
+    <ul>
+      <li>Solar simulator + shutter / ND</li>
+      <li>Primary Fresnel collector</li>
+      <li>Secondary high-NA objective</li>
+      <li>XY stage + optical dish</li>
+      <li>Uniform heat panel (equal grid)</li>
+      <li>Side light plates (encase heat)</li>
+      <li>Fan at enclosure opening</li>
+      <li>Beam dump + power meter</li>
+    </ul>
+  </aside>
+  <div class="hint">Drag to orbit · scroll to zoom · right-drag to pan</div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const canvas = document.getElementById("c");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1a1f24);
+    scene.fog = new THREE.Fog(0x1a1f24, 900, 1800);
+
+    const camera = new THREE.PerspectiveCamera(42, 2, 1, 5000);
+    camera.position.set(420, 320, 520);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.target.set(300, 90, 150);
+    controls.enableDamping = true;
+
+    const hemi = new THREE.HemisphereLight(0xdde7ef, 0x2a333c, 1.1);
+    scene.add(hemi);
+    const key = new THREE.DirectionalLight(0xfff2d6, 1.35);
+    key.position.set(200, 500, 300);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x88aacc, 0.35);
+    fill.position.set(-300, 120, -200);
+    scene.add(fill);
+
+    const mats = {
+      board: new THREE.MeshStandardMaterial({ color: 0x2c3238, metalness: 0.4, roughness: 0.65 }),
+      metal: new THREE.MeshStandardMaterial({ color: 0x8a9098, metalness: 0.75, roughness: 0.35 }),
+      dark: new THREE.MeshStandardMaterial({ color: 0x1c1e22, metalness: 0.5, roughness: 0.45 }),
+      housing: new THREE.MeshStandardMaterial({ color: 0xb8b0a4, metalness: 0.25, roughness: 0.55 }),
+      gold: new THREE.MeshStandardMaterial({ color: 0xc4a35a, metalness: 0.7, roughness: 0.3 }),
+      glass: new THREE.MeshPhysicalMaterial({
+        color: 0xf0c56a, metalness: 0, roughness: 0.1, transmission: 0.65,
+        transparent: true, opacity: 0.85, thickness: 2,
+      }),
+      dish: new THREE.MeshPhysicalMaterial({
+        color: 0xb8d4e8, metalness: 0, roughness: 0.05, transmission: 0.7,
+        transparent: true, opacity: 0.7, thickness: 1,
+      }),
+      beam: new THREE.MeshBasicMaterial({ color: 0xffcc55, transparent: true, opacity: 0.18, depthWrite: false }),
+      focus: new THREE.MeshBasicMaterial({ color: 0xff9933, transparent: true, opacity: 0.28, depthWrite: false }),
+      dump: new THREE.MeshStandardMaterial({ color: 0x0a0a0b, metalness: 0.1, roughness: 0.9 }),
+      meter: new THREE.MeshStandardMaterial({ color: 0x2f6b55, metalness: 0.3, roughness: 0.5 }),
+      rail: new THREE.MeshStandardMaterial({ color: 0x6e757c, metalness: 0.8, roughness: 0.25 }),
+      panelBody: new THREE.MeshStandardMaterial({ color: 0x2a2e34, metalness: 0.55, roughness: 0.4 }),
+      emitter: new THREE.MeshStandardMaterial({
+        color: 0xf0722e, metalness: 0.15, roughness: 0.45,
+        emissive: 0xff5511, emissiveIntensity: 0.85,
+      }),
+      uniformField: new THREE.MeshBasicMaterial({
+        color: 0xff6a2a, transparent: true, opacity: 0.12, depthWrite: false,
+      }),
+      lightPlate: new THREE.MeshStandardMaterial({
+        color: 0xf5f0e0, metalness: 0.2, roughness: 0.35,
+        emissive: 0xffe8a0, emissiveIntensity: 0.55,
+      }),
+      plateRail: new THREE.MeshStandardMaterial({ color: 0xa8aeb6, metalness: 0.7, roughness: 0.3 }),
+      encased: new THREE.MeshBasicMaterial({
+        color: 0xff7a28, transparent: true, opacity: 0.11, depthWrite: false,
+      }),
+      fanBlade: new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.4, roughness: 0.4 }),
+      fanShroud: new THREE.MeshStandardMaterial({ color: 0x6a7078, metalness: 0.6, roughness: 0.35 }),
+    };
+
+    function addMesh(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      scene.add(m);
+      return m;
+    }
+
+    const BENCH_L = 600, BENCH_W = 300, BENCH_T = 20, BEAM_Y = 100;
+
+    // Breadboard
+    addMesh(new THREE.BoxGeometry(BENCH_L, BENCH_T, BENCH_W), mats.board, BENCH_L / 2, BENCH_T / 2, BENCH_W / 2);
+    // Hole dots
+    const holeGeo = new THREE.CylinderGeometry(2.2, 2.2, 2, 12);
+    for (let x = 25; x < BENCH_L; x += 25) {
+      for (let z = 25; z < BENCH_W; z += 25) {
+        const h = new THREE.Mesh(holeGeo, mats.dark);
+        h.position.set(x, BENCH_T - 0.5, z);
+        scene.add(h);
+      }
+    }
+
+    // Enclosure rails
+    function rail(x0, y0, z0, lx, ly, lz) {
+      addMesh(new THREE.BoxGeometry(lx, ly, lz), mats.rail, x0 + lx / 2, y0 + ly / 2, z0 + lz / 2);
+    }
+    for (const z of [12, BENCH_W - 18]) {
+      rail(10, BENCH_T, z, BENCH_L - 20, 6, 6);
+      rail(10, BENCH_T + 160, z, BENCH_L - 20, 6, 6);
+      rail(10, BENCH_T, z, 6, 160, 6);
+      rail(BENCH_L - 16, BENCH_T, z, 6, 160, 6);
+    }
+
+    // Solar simulator
+    addMesh(new THREE.BoxGeometry(80, 100, 120), mats.housing, 60, BEAM_Y, BENCH_W / 2);
+    addMesh(new THREE.CylinderGeometry(20, 20, 15, 32), mats.gold, 105, BEAM_Y, BENCH_W / 2, 0, 0, Math.PI / 2);
+    for (let i = 0; i < 5; i++) {
+      addMesh(new THREE.BoxGeometry(8, 80, 4), mats.metal, 16, BEAM_Y, BENCH_W / 2 - 40 + i * 20);
+    }
+
+    // Shutter / ND wheel
+    addMesh(new THREE.BoxGeometry(16, 80, 80), mats.dark, 130, BEAM_Y, BENCH_W / 2);
+    addMesh(new THREE.CylinderGeometry(35, 35, 6, 48), mats.dark, 130, BEAM_Y, BENCH_W / 2, 0, 0, Math.PI / 2);
+    for (let a = 0; a < 6; a++) {
+      const ang = (a / 6) * Math.PI * 2;
+      addMesh(
+        new THREE.CylinderGeometry(6, 6, 4, 16),
+        mats.metal,
+        130,
+        BEAM_Y + Math.sin(ang) * 22,
+        BENCH_W / 2 + Math.cos(ang) * 22,
+        0, 0, Math.PI / 2
+      );
+    }
+
+    // Primary Fresnel
+    const post = (x, topY, d = 12) => {
+      addMesh(new THREE.CylinderGeometry(d / 2, d / 2, topY - BENCH_T, 20), mats.metal, x, (topY + BENCH_T) / 2, BENCH_W / 2);
+      addMesh(new THREE.CylinderGeometry(20, 20, 8, 24), mats.dark, x, BENCH_T + 4, BENCH_W / 2);
+    };
+    post(220, BEAM_Y - 6);
+    addMesh(new THREE.TorusGeometry(40, 6, 12, 48), mats.metal, 220, BEAM_Y, BENCH_W / 2, Math.PI / 2, 0, 0);
+    addMesh(new THREE.CylinderGeometry(34, 34, 3, 48), mats.glass, 220, BEAM_Y, BENCH_W / 2);
+
+    // Secondary objective
+    post(340, BEAM_Y - 14);
+    addMesh(new THREE.CylinderGeometry(14, 14, 45, 32), mats.dark, 340, BEAM_Y, BENCH_W / 2, 0, 0, Math.PI / 2);
+    addMesh(new THREE.CylinderGeometry(8, 8, 8, 24), mats.glass, 358, BEAM_Y, BENCH_W / 2, 0, 0, Math.PI / 2);
+    addMesh(new THREE.CylinderGeometry(10, 10, 6, 24), mats.gold, 368, BEAM_Y, BENCH_W / 2, 0, 0, Math.PI / 2);
+
+    // XY stage + dish
+    post(410, BEAM_Y - 35, 16);
+    addMesh(new THREE.BoxGeometry(70, 12, 70), mats.metal, 410, BEAM_Y - 20, BENCH_W / 2);
+    addMesh(new THREE.CylinderGeometry(5, 5, 30, 16), mats.metal, 450, BEAM_Y - 14, BENCH_W / 2, 0, 0, Math.PI / 2);
+    addMesh(new THREE.CylinderGeometry(5, 5, 30, 16), mats.metal, 410, BEAM_Y - 14, BENCH_W / 2 + 40, Math.PI / 2, 0, 0);
+    // dish wall
+    const dishWall = new THREE.CylinderGeometry(17.5, 17.5, 8, 48, 1, true);
+    addMesh(dishWall, mats.dish, 410, BEAM_Y - 4, BENCH_W / 2);
+    addMesh(new THREE.CylinderGeometry(15, 15, 1, 48), mats.glass, 410, BEAM_Y - 8, BENCH_W / 2);
+
+    // Beam dump (wedge)
+    const dumpShape = new THREE.Shape();
+    dumpShape.moveTo(0, -25); dumpShape.lineTo(40, -10); dumpShape.lineTo(40, 10); dumpShape.lineTo(0, 25); dumpShape.lineTo(0, -25);
+    const dumpGeo = new THREE.ExtrudeGeometry(dumpShape, { depth: 50, bevelEnabled: false });
+    const dump = new THREE.Mesh(dumpGeo, mats.dump);
+    dump.position.set(480, BEAM_Y - 25, BENCH_W / 2 - 25);
+    dump.castShadow = true;
+    scene.add(dump);
+    post(500, BEAM_Y - 25);
+
+    // Power meter
+    addMesh(new THREE.BoxGeometry(50, 25, 70), mats.meter, 410, BENCH_T + 12.5, 55);
+    addMesh(new THREE.BoxGeometry(30, 12, 40), mats.dark, 410, BENCH_T + 20, 100);
+    addMesh(new THREE.CylinderGeometry(12.5, 12.5, 20, 24), mats.dark, 410, BENCH_T + 48, 90, 0, 0, Math.PI / 2);
+
+    // Uniform heat panel — equal emitter grid over sample (broad-field control)
+    const PANEL_X = 410, PANEL_Z = BENCH_W / 2, PANEL_Y = BEAM_Y + 55;
+    const PANEL_W = 80, PANEL_D = 80, CELLS = 4;
+    addMesh(new THREE.CylinderGeometry(7, 7, PANEL_Y - BENCH_T - 5, 20), mats.metal, PANEL_X, (PANEL_Y + BENCH_T) / 2, PANEL_Z + 55);
+    addMesh(new THREE.CylinderGeometry(18, 18, 8, 24), mats.dark, PANEL_X, BENCH_T + 4, PANEL_Z + 55);
+    addMesh(new THREE.BoxGeometry(12, 8, 55), mats.metal, PANEL_X, PANEL_Y - 4, PANEL_Z + 27);
+    addMesh(new THREE.BoxGeometry(PANEL_W, 10, PANEL_D), mats.panelBody, PANEL_X, PANEL_Y + 5, PANEL_Z);
+    addMesh(new THREE.BoxGeometry(PANEL_W + 6, 4, PANEL_D + 6), mats.rail, PANEL_X, PANEL_Y - 1, PANEL_Z);
+
+    const cell = (PANEL_W - 8) / CELLS;
+    const gap = 1.5;
+    const emitterMeshes = [];
+    for (let ix = 0; ix < CELLS; ix++) {
+      for (let iy = 0; iy < CELLS; iy++) {
+        const ex = PANEL_X - PANEL_W / 2 + 4 + ix * cell + cell / 2;
+        const ez = PANEL_Z - PANEL_D / 2 + 4 + iy * cell + cell / 2;
+        const em = addMesh(
+          new THREE.BoxGeometry(cell - gap, 2, cell - gap),
+          mats.emitter.clone(),
+          ex, PANEL_Y - 1, ez
+        );
+        emitterMeshes.push(em);
+        // equal downward ray stubs (same length / opacity → equal distribution)
+        const ray = addMesh(
+          new THREE.BoxGeometry(cell - gap - 2, PANEL_Y - (BEAM_Y - 8), 1.5),
+          mats.uniformField.clone(),
+          ex, (PANEL_Y + BEAM_Y - 8) / 2, ez
+        );
+        emitterMeshes.push(ray);
+      }
+    }
+    // uniform field volume over dish (encased by light plates)
+    const uniformVol = addMesh(
+      new THREE.BoxGeometry(72, PANEL_Y - (BEAM_Y - 10), 72),
+      mats.uniformField,
+      PANEL_X, (PANEL_Y + BEAM_Y - 10) / 2, PANEL_Z
+    );
+    // panel point light for even wash
+    const panelLight = new THREE.PointLight(0xff6a2a, 1.2, 180, 2);
+    panelLight.position.set(PANEL_X, PANEL_Y - 5, PANEL_Z);
+    scene.add(panelLight);
+
+    // Light plates on each side — encase radiation heat at the target
+    const PX0 = PANEL_X - PANEL_W / 2 - 4;
+    const PX1 = PANEL_X + PANEL_W / 2 + 4;
+    const PW = PX1 - PX0;
+    const PH0 = BEAM_Y - 35;
+    const PH1 = PANEL_Y + 4;
+    const PH = PH1 - PH0;
+    const PT = 4;
+    const CLEAR = PANEL_D / 2 + 6;
+    const midPlateY = (PH0 + PH1) / 2;
+
+    function lightPlate(zInner, outward) {
+      const zCenter = zInner + outward * (PT / 2);
+      const plate = addMesh(
+        new THREE.BoxGeometry(PW, PH, PT),
+        mats.lightPlate.clone(),
+        PANEL_X, midPlateY, zCenter
+      );
+      addMesh(new THREE.BoxGeometry(2, PH, PT + 2), mats.plateRail, PX0 - 1, midPlateY, zCenter);
+      addMesh(new THREE.BoxGeometry(2, PH, PT + 2), mats.plateRail, PX1 + 1, midPlateY, zCenter);
+      // posts
+      addMesh(
+        new THREE.CylinderGeometry(4, 4, PH0 - BENCH_T, 12),
+        mats.metal,
+        PX0 + 8, (PH0 + BENCH_T) / 2, zInner + outward * 8
+      );
+      addMesh(
+        new THREE.CylinderGeometry(4, 4, PH0 - BENCH_T, 12),
+        mats.metal,
+        PX1 - 8, (PH0 + BENCH_T) / 2, zInner + outward * 8
+      );
+      // soft fill light from each plate toward the sample
+      const pl = new THREE.PointLight(0xffe8b0, 0.85, 140, 2);
+      pl.position.set(PANEL_X, midPlateY, zInner - outward * 6);
+      scene.add(pl);
+      return plate;
+    }
+    const plateA = lightPlate(PANEL_Z - CLEAR, -1);
+    const plateB = lightPlate(PANEL_Z + CLEAR, +1);
+
+    // heat encased between the two light plates
+    const encasedVol = addMesh(
+      new THREE.BoxGeometry(PW - 4, PH - 6, CLEAR * 2),
+      mats.encased,
+      PANEL_X, midPlateY, PANEL_Z
+    );
+
+    // Fan at the side opening of the light-plate enclosure (no heat cylinder)
+    const OPEN_Z = PANEL_Z - CLEAR;
+    const OPEN_Y = BEAM_Y + 8;
+    const FAN_OD = 36;
+    const FAN_DEPTH = 12;
+    addMesh(
+      new THREE.BoxGeometry(FAN_OD + 6, FAN_OD + 6, FAN_DEPTH),
+      mats.fanShroud,
+      PANEL_X, OPEN_Y, OPEN_Z - FAN_DEPTH / 2
+    );
+    // aperture cut look — darker inner ring
+    addMesh(
+      new THREE.BoxGeometry(FAN_OD - 2, FAN_OD - 2, FAN_DEPTH + 1),
+      mats.dark,
+      PANEL_X, OPEN_Y, OPEN_Z - FAN_DEPTH / 2
+    );
+    addMesh(
+      new THREE.BoxGeometry(FAN_OD + 8, FAN_OD + 8, 3),
+      mats.metal,
+      PANEL_X, OPEN_Y, OPEN_Z - 1
+    );
+    // guard bars
+    for (const dx of [-10, 0, 10]) {
+      addMesh(new THREE.BoxGeometry(1.5, FAN_OD - 6, 2), mats.plateRail, PANEL_X + dx, OPEN_Y, OPEN_Z - FAN_DEPTH + 1);
+    }
+    // spinning fan in the opening (axis through the opening, along Z)
+    const fanGroup = new THREE.Group();
+    fanGroup.position.set(PANEL_X, OPEN_Y, OPEN_Z - FAN_DEPTH / 2);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 6, 16), mats.dark);
+    hub.rotation.x = Math.PI / 2;
+    fanGroup.add(hub);
+    for (let i = 0; i < 6; i++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(FAN_OD / 2 - 5, 7, 1.4), mats.fanBlade);
+      blade.position.x = (FAN_OD / 2 - 5) / 2 + 3;
+      const pivot = new THREE.Group();
+      pivot.rotation.z = (i / 6) * Math.PI * 2;
+      pivot.add(blade);
+      fanGroup.add(pivot);
+    }
+    scene.add(fanGroup);
+
+    // Beam visualization (focused path)
+    function coneBetween(x0, r0, x1, r1, mat) {
+      const geo = new THREE.CylinderGeometry(r1, r0, x1 - x0, 32, 1, true);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set((x0 + x1) / 2, BEAM_Y, BENCH_W / 2);
+      m.rotation.z = Math.PI / 2;
+      scene.add(m);
+    }
+    coneBetween(228, 30, 340, 9, mats.beam);
+    coneBetween(355, 6, 410, 0.4, mats.focus);
+    // Focus spark
+    addMesh(new THREE.SphereGeometry(2.2, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffee88 }), 410, BEAM_Y - 6, BENCH_W / 2);
+
+    // Floor shadow plane
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(2000, 2000),
+      new THREE.ShadowMaterial({ opacity: 0.35 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = 0;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    function resize() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    let t0 = performance.now();
+    function frame(t) {
+      const pulse = 0.15 + 0.08 * Math.sin((t - t0) / 400);
+      const heatPulse = 0.75 + 0.25 * Math.sin((t - t0) / 550);
+      mats.beam.opacity = pulse;
+      mats.focus.opacity = pulse + 0.1;
+      mats.uniformField.opacity = 0.08 + 0.05 * Math.sin((t - t0) / 550);
+      mats.emitter.emissiveIntensity = heatPulse;
+      for (const m of emitterMeshes) {
+        if (m.material && m.material.emissiveIntensity !== undefined) {
+          m.material.emissiveIntensity = heatPulse;
+        }
+      }
+      panelLight.intensity = 0.9 + 0.4 * Math.sin((t - t0) / 550);
+      uniformVol.material.opacity = mats.uniformField.opacity;
+      const plateGlow = 0.4 + 0.25 * Math.sin((t - t0) / 650);
+      plateA.material.emissiveIntensity = plateGlow;
+      plateB.material.emissiveIntensity = plateGlow;
+      encasedVol.material.opacity = 0.08 + 0.05 * Math.sin((t - t0) / 650);
+      fanGroup.rotation.z += 0.2;
+      controls.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

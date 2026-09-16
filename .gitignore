@@ -1,0 +1,17 @@
+.netlify
+__pycache__/
+*.py[cod]
+.Python
+.venv/
+venv/
+.env
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+data/raw/images/
+data/processed/*
+!data/processed/.gitkeep
+!data/raw/example_knifeedge.csv
+!data/raw/example_exposures.csv
+.DS_Store
+Thumbs.db

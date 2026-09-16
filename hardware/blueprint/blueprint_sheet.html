@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RWT-OB-001 — Optical Bench Working Blueprint</title>
+  <style>
+    @page { size: landscape; margin: 10mm; }
+    :root {
+      --ink: #0b1a24;
+      --line: #1a3a4a;
+      --dim: #2a6a7a;
+      --paper: #f3efe4;
+      --accent: #8b1e1e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 1rem;
+      background: #2a3036; color: var(--ink);
+      font-family: "IBM Plex Mono", "Consolas", "Courier New", monospace;
+    }
+    .sheet {
+      max-width: 1400px; margin: 0 auto;
+      background: var(--paper);
+      border: 2px solid var(--ink);
+      padding: 0.75rem 1rem 1rem;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+    }
+    .titleblock {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 0.9fr;
+      gap: 0; border: 1.5px solid var(--ink); margin-bottom: 0.75rem;
+    }
+    .titleblock > div { padding: 0.45rem 0.6rem; border-right: 1px solid var(--ink); }
+    .titleblock > div:last-child { border-right: none; }
+    .titleblock h1 { margin: 0; font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; }
+    .titleblock .meta { font-size: 0.72rem; line-height: 1.45; margin-top: 0.25rem; }
+    .titleblock .rev { font-size: 1.4rem; font-weight: 700; color: var(--accent); }
+    .toolbar { display: flex; gap: 0.5rem; margin-bottom: 0.6rem; flex-wrap: wrap; }
+    .toolbar a, .toolbar button {
+      font: inherit; font-size: 0.75rem; cursor: pointer;
+      background: var(--ink); color: var(--paper); border: none;
+      padding: 0.35rem 0.7rem; text-decoration: none;
+    }
+    .toolbar a.secondary { background: transparent; color: var(--ink); border: 1px solid var(--ink); }
+    .views {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 0.6rem;
+    }
+    .views-lower {
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr;
+      gap: 0.6rem;
+      margin-top: 0.6rem;
+    }
+    .callout-legend {
+      font-size: 0.65rem; line-height: 1.4;
+      border: 1px solid var(--line); padding: 0.4rem 0.5rem; margin-top: 0.35rem;
+      background: #e8e1d0;
+    }
+    .callout-legend strong { display: block; margin-bottom: 0.2rem; letter-spacing: 0.06em; font-size: 0.68rem; }
+    .panel {
+      border: 1.25px solid var(--ink);
+      background: #efe9db;
+      padding: 0.35rem;
+    }
+    .panel h2 {
+      margin: 0 0 0.25rem; font-size: 0.72rem; letter-spacing: 0.08em;
+      text-transform: uppercase; border-bottom: 1px solid var(--line); padding-bottom: 0.2rem;
+    }
+    svg { width: 100%; height: auto; display: block; }
+    .notes {
+      margin-top: 0.6rem; border: 1px solid var(--ink); padding: 0.5rem 0.65rem;
+      font-size: 0.7rem; line-height: 1.45; columns: 2; column-gap: 1.5rem;
+    }
+    .notes strong { color: var(--accent); }
+    table.bom {
+      width: 100%; border-collapse: collapse; font-size: 0.68rem; margin-top: 0.6rem;
+    }
+    table.bom th, table.bom td {
+      border: 1px solid var(--line); padding: 0.22rem 0.35rem; text-align: left;
+    }
+    table.bom th { background: #e0d8c6; }
+    @media print {
+      body { background: white; padding: 0; }
+      .toolbar { display: none; }
+      .sheet { box-shadow: none; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="toolbar">
+      <button type="button" onclick="window.print()">Print / PDF</button>
+      <a class="secondary" href="../working_animation.html">Working animation</a>
+      <a class="secondary" href="../puzzle/puzzle_assembly.html">Puzzle assemble</a>
+      <a class="secondary" href="blueprint_3d_technical.html">Technical 3D (Front &amp; Side)</a>
+      <a class="secondary" href="WORKING_BLUEPRINT.md">Full blueprint text</a>
+      <a class="secondary" href="../optical_bench_viewer.html">Visual 3D model</a>
+      <a class="secondary" href="parts_schedule.csv">Parts CSV</a>
+    </div>
+
+    <header class="titleblock">
+      <div>
+        <h1>Optical Bench — Working Blueprint</h1>
+        <div class="meta">
+          Radiation Whole Theory · Stage 2 tool<br />
+          Focused solar / simulator path + heat panel enclosure
+        </div>
+      </div>
+      <div class="meta">
+        <strong>Dwg No.</strong> RWT-OB-001<br />
+        <strong>Units</strong> mm · Scale 1:5 (overall)<br />
+        <strong>Datum</strong> Board corner 0,0,0 · +X beam<br />
+        <strong>Beam CL</strong> Z = 100
+      </div>
+      <div class="meta">
+        <div class="rev">REV A</div>
+        Sheet 1 of 1 · Front/Side detail A.1<br />
+        Do not scale drawing<br />
+        3D master: optical_bench.scad
+      </div>
+    </header>
+
+    <div class="views">
+      <div class="panel">
+        <h2>Top view (plan) — looking −Z</h2>
+        <svg viewBox="0 0 720 380" xmlns="http://www.w3.org/2000/svg">
+          <!-- board 600x300 scale 1:1 in drawing units = mm/1 but fitted: use sx=1 -->
+          <defs>
+            <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#2a6a7a"/>
+            </marker>
+          </defs>
+          <!-- margin + board -->
+          <g transform="translate(40,30)">
+            <rect x="0" y="0" width="600" height="300" fill="none" stroke="#0b1a24" stroke-width="1.5"/>
+            <!-- centerline -->
+            <line x1="0" y1="150" x2="600" y2="150" stroke="#2a6a7a" stroke-width="0.6" stroke-dasharray="6 4"/>
+            <text x="8" y="145" fill="#2a6a7a" font-size="9">CL BEAM</text>
+
+            <!-- S1 simulator -->
+            <rect x="20" y="90" width="80" height="120" fill="none" stroke="#0b1a24" stroke-width="1.2"/>
+            <circle cx="100" cy="150" r="8" fill="none" stroke="#8b1e1e" stroke-width="1"/>
+            <circle cx="55" cy="150" r="10" fill="#0b1a24" stroke="#0b1a24"/><text x="52" y="153" fill="#f3efe4" font-size="9">1</text>
+            <text x="28" y="85" font-size="9">2 SIM</text>
+
+            <!-- S2 shutter -->
+            <rect x="122" y="110" width="16" height="80" fill="none" stroke="#0b1a24"/>
+            <circle cx="130" cy="150" r="20" fill="none" stroke="#0b1a24"/>
+            <circle cx="130" cy="150" r="10" fill="#0b1a24"/><text x="127" y="153" fill="#f3efe4" font-size="9">3</text>
+
+            <!-- S3 fresnel -->
+            <circle cx="220" cy="150" r="34" fill="none" stroke="#0b1a24" stroke-width="1.2"/>
+            <circle cx="220" cy="150" r="10" fill="#0b1a24"/><text x="217" y="153" fill="#f3efe4" font-size="9">4</text>
+
+            <!-- S4 objective -->
+            <rect x="318" y="136" width="45" height="28" fill="none" stroke="#0b1a24"/>
+            <circle cx="340" cy="150" r="10" fill="#0b1a24"/><text x="337" y="153" fill="#f3efe4" font-size="9">5</text>
+
+            <!-- S5 stage -->
+            <rect x="375" y="115" width="70" height="70" fill="none" stroke="#0b1a24"/>
+            <circle cx="410" cy="150" r="17" fill="none" stroke="#0b1a24"/>
+            <circle cx="410" cy="150" r="10" fill="#0b1a24"/><text x="407" y="153" fill="#f3efe4" font-size="9">6</text>
+            <text x="398" y="110" font-size="9">7 DISH</text>
+
+            <!-- light plates -->
+            <rect x="366" y="100" width="88" height="4" fill="none" stroke="#8b1e1e" stroke-width="1.4"/>
+            <rect x="366" y="196" width="88" height="4" fill="none" stroke="#8b1e1e" stroke-width="1.4"/>
+            <circle cx="460" cy="102" r="9" fill="#0b1a24"/><text x="457" y="105" fill="#f3efe4" font-size="8">9</text>
+            <circle cx="460" cy="198" r="9" fill="#0b1a24"/><text x="457" y="201" fill="#f3efe4" font-size="8">9</text>
+
+            <!-- heat panel footprint -->
+            <rect x="370" y="110" width="80" height="80" fill="none" stroke="#2a6a7a" stroke-dasharray="3 2"/>
+            <circle cx="410" cy="80" r="9" fill="#0b1a24"/><text x="407" y="83" fill="#f3efe4" font-size="8">8</text>
+            <text x="430" y="78" font-size="8">HEAT PANEL</text>
+
+            <!-- opening fan -->
+            <rect x="392" y="88" width="36" height="12" fill="none" stroke="#0b1a24"/>
+            <circle cx="410" cy="94" r="9" fill="#0b1a24"/><text x="406" y="97" fill="#f3efe4" font-size="8">10</text>
+
+            <!-- dump -->
+            <polygon points="490,125 530,140 530,160 490,175" fill="none" stroke="#0b1a24"/>
+            <circle cx="500" cy="150" r="10" fill="#0b1a24"/><text x="496" y="153" fill="#f3efe4" font-size="9">11</text>
+
+            <!-- power meter -->
+            <rect x="385" y="20" width="50" height="70" fill="none" stroke="#0b1a24"/>
+            <circle cx="370" cy="40" r="9" fill="#0b1a24"/><text x="367" y="43" fill="#f3efe4" font-size="8">12</text>
+
+            <!-- overall dims -->
+            <line x1="0" y1="330" x2="600" y2="330" stroke="#2a6a7a" stroke-width="0.8" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+            <text x="280" y="345" fill="#2a6a7a" font-size="10">600</text>
+            <line x1="620" y1="0" x2="620" y2="300" stroke="#2a6a7a" stroke-width="0.8" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+            <text x="628" y="155" fill="#2a6a7a" font-size="10">300</text>
+
+            <!-- station ticks -->
+            <g fill="#2a6a7a" font-size="8">
+              <line x1="60" y1="300" x2="60" y2="312" stroke="#2a6a7a"/><text x="52" y="322">60</text>
+              <line x1="130" y1="300" x2="130" y2="312" stroke="#2a6a7a"/><text x="118" y="322">130</text>
+              <line x1="220" y1="300" x2="220" y2="312" stroke="#2a6a7a"/><text x="208" y="322">220</text>
+              <line x1="340" y1="300" x2="340" y2="312" stroke="#2a6a7a"/><text x="328" y="322">340</text>
+              <line x1="410" y1="300" x2="410" y2="312" stroke="#2a6a7a"/><text x="398" y="322">410</text>
+              <line x1="500" y1="300" x2="500" y2="312" stroke="#2a6a7a"/><text x="488" y="322">500</text>
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <div class="panel">
+        <h2>Structure build key — how components stack</h2>
+        <svg viewBox="0 0 420 380" xmlns="http://www.w3.org/2000/svg">
+          <g font-family="Consolas, monospace" font-size="10" fill="#0b1a24">
+            <text x="12" y="18" font-size="11" font-weight="700">BUILD LAYERS (bottom → top)</text>
+            <!-- stacked boxes -->
+            <rect x="40" y="320" width="200" height="28" fill="none" stroke="#0b1a24" stroke-width="1.4"/>
+            <text x="55" y="338">① BREADBOARD + RAILS — base structure</text>
+
+            <rect x="50" y="270" width="180" height="40" fill="none" stroke="#0b1a24"/>
+            <text x="58" y="288">② POSTS / MOUNTS</text>
+            <text x="58" y="302" font-size="8" fill="#2a6a7a">raise optics to beam CL Z=100</text>
+
+            <rect x="55" y="200" width="170" height="58" fill="none" stroke="#0b1a24"/>
+            <text x="63" y="218">③ OPTICAL TRAIN</text>
+            <text x="63" y="232" font-size="8">Sim → Shutter/ND → Fresnel</text>
+            <text x="63" y="244" font-size="8">→ Objective → Stage/Dish → Dump</text>
+
+            <rect x="60" y="120" width="160" height="68" fill="none" stroke="#8b1e1e" stroke-width="1.5"/>
+            <text x="68" y="138" fill="#8b1e1e">④ THERMAL PACKAGE</text>
+            <text x="68" y="152" font-size="8">Heat panel (8) above dish</text>
+            <text x="68" y="164" font-size="8">Light plates (9) both sides</text>
+            <text x="68" y="176" font-size="8">Opening fan (10) in side wall</text>
+
+            <rect x="70" y="55" width="140" height="50" fill="none" stroke="#2a6a7a" stroke-dasharray="4 2"/>
+            <text x="78" y="75" fill="#2a6a7a">⑤ ENCASED HEAT ZONE</text>
+            <text x="78" y="90" font-size="8" fill="#2a6a7a">volume between plates</text>
+
+            <!-- arrows -->
+            <path d="M140,318 L140,312" stroke="#0b1a24" marker-end="url(#arrow)"/>
+            <path d="M140,268 L140,260" stroke="#0b1a24" marker-end="url(#arrow)"/>
+            <path d="M140,198 L140,190" stroke="#0b1a24" marker-end="url(#arrow)"/>
+            <path d="M140,118 L140,108" stroke="#0b1a24" marker-end="url(#arrow)"/>
+
+            <text x="270" y="70" font-size="9" font-weight="700">READ WITH</text>
+            <text x="270" y="88" font-size="9">FRONT = along beam</text>
+            <text x="270" y="104" font-size="9">SIDE = at sample S5</text>
+            <text x="270" y="130" font-size="9" fill="#8b1e1e">Red = thermal / plates</text>
+            <text x="270" y="146" font-size="9" fill="#2a6a7a">Teal = CL / zones / dims</text>
+            <text x="270" y="180" font-size="9">Balloons 1–12 match BOM</text>
+            <text x="270" y="210" font-size="8">Assemble base → posts →</text>
+            <text x="270" y="224" font-size="8">optics → thermal package</text>
+            <text x="270" y="238" font-size="8">→ dump → metrology</text>
+          </g>
+        </svg>
+        <div class="callout-legend">
+          <strong>COMPONENT ROLES</strong>
+          1 Base · 2 Source · 3 Attenuator · 4 Primary lens · 5 Secondary focus · 6–7 Sample plane · 8 Uniform heat · 9 Encase heat · 10 Air at opening · 11 Terminate beam · 12 Meter power
+        </div>
+      </div>
+    </div>
+
+    <div class="views-lower">
+        <div class="panel">
+          <h2>Front elevation — looking +Y · building components along the beam</h2>
+          <svg viewBox="0 0 720 340" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrF" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                <path d="M0,0 L6,3 L0,6 Z" fill="#2a6a7a"/>
+              </marker>
+            </defs>
+            <g transform="translate(25,45)" font-family="Consolas, monospace">
+              <!-- board -->
+              <rect x="0" y="200" width="600" height="22" fill="#e8e1d0" stroke="#0b1a24" stroke-width="1.5"/>
+              <text x="8" y="215" font-size="9">① BREADBOARD structure (RWT-BB-600)</text>
+              <!-- enclosure rail hint -->
+              <line x1="8" y1="200" x2="8" y2="40" stroke="#0b1a24" stroke-width="1.2"/>
+              <line x1="8" y1="40" x2="592" y2="40" stroke="#0b1a24" stroke-width="1"/>
+              <line x1="592" y1="40" x2="592" y2="200" stroke="#0b1a24" stroke-width="1.2"/>
+              <text x="14" y="55" font-size="8" fill="#2a6a7a">⑬ enclosure rail</text>
+
+              <!-- beam CL -->
+              <line x1="0" y1="100" x2="600" y2="100" stroke="#2a6a7a" stroke-dasharray="6 3" stroke-width="0.8"/>
+              <text x="4" y="94" fill="#2a6a7a" font-size="8">BEAM CENTERLINE Z=100</text>
+
+              <!-- 2 simulator -->
+              <rect x="20" y="50" width="80" height="100" fill="none" stroke="#0b1a24" stroke-width="1.3"/>
+              <rect x="95" y="90" width="15" height="20" fill="none" stroke="#8b1e1e"/>
+              <text x="28" y="70" font-size="9" font-weight="700">② SIMULATOR</text>
+              <text x="28" y="82" font-size="7">housing + port</text>
+              <line x1="60" y1="150" x2="60" y2="200" stroke="#0b1a24"/>
+              <text x="48" y="192" font-size="7">post</text>
+
+              <!-- 3 shutter -->
+              <rect x="122" y="60" width="16" height="80" fill="none" stroke="#0b1a24" stroke-width="1.3"/>
+              <circle cx="130" cy="100" r="18" fill="none" stroke="#0b1a24"/>
+              <text x="118" y="48" font-size="8" font-weight="700">③ ND</text>
+              <text x="112" y="58" font-size="7">shutter</text>
+
+              <!-- 4 fresnel -->
+              <circle cx="220" cy="100" r="34" fill="none" stroke="#0b1a24" stroke-width="1.4"/>
+              <circle cx="220" cy="100" r="28" fill="none" stroke="#2a6a7a" stroke-dasharray="2 2"/>
+              <line x1="220" y1="134" x2="220" y2="200" stroke="#0b1a24" stroke-width="1.3"/>
+              <circle cx="220" cy="200" r="12" fill="none" stroke="#0b1a24"/>
+              <text x="200" y="48" font-size="8" font-weight="700">④ FRESNEL</text>
+              <text x="198" y="58" font-size="7">primary lens</text>
+              <text x="226" y="170" font-size="7">Ø12 post</text>
+              <!-- leader -->
+              <line x1="220" y1="66" x2="220" y2="40" stroke="#2a6a7a"/>
+              <text x="226" y="38" font-size="7" fill="#2a6a7a">clear Ø68</text>
+
+              <!-- 5 objective -->
+              <rect x="318" y="86" width="45" height="28" fill="none" stroke="#0b1a24" stroke-width="1.3"/>
+              <rect x="360" y="92" width="10" height="16" fill="none" stroke="#8b1e1e"/>
+              <line x1="340" y1="114" x2="340" y2="200" stroke="#0b1a24" stroke-width="1.3"/>
+              <text x="312" y="78" font-size="8" font-weight="700">⑤ OBJECTIVE</text>
+              <text x="312" y="70" font-size="7">secondary focus</text>
+
+              <!-- converging beam hint -->
+              <path d="M254,100 L318,100" stroke="#c4a35a" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.8"/>
+              <path d="M370,100 L400,100" stroke="#c4a35a" stroke-width="1" opacity="0.7"/>
+
+              <!-- 6-7 stage -->
+              <rect x="375" y="130" width="70" height="14" fill="none" stroke="#0b1a24" stroke-width="1.3"/>
+              <rect x="392" y="112" width="36" height="18" fill="none" stroke="#0b1a24"/>
+              <line x1="410" y1="144" x2="410" y2="200" stroke="#0b1a24" stroke-width="1.5"/>
+              <text x="378" y="158" font-size="8" font-weight="700">⑥ STAGE</text>
+              <text x="430" y="124" font-size="8" font-weight="700">⑦ DISH</text>
+              <text x="414" y="175" font-size="7">sample plane</text>
+
+              <!-- 8 heat panel -->
+              <rect x="370" y="18" width="80" height="12" fill="none" stroke="#8b1e1e" stroke-width="1.6"/>
+              <!-- emitter ticks -->
+              <g stroke="#8b1e1e" stroke-width="0.8">
+                <line x1="382" y1="30" x2="382" y2="36"/><line x1="398" y1="30" x2="398" y2="36"/>
+                <line x1="414" y1="30" x2="414" y2="36"/><line x1="430" y1="30" x2="430" y2="36"/>
+              </g>
+              <line x1="450" y1="24" x2="450" y2="100" stroke="#0b1a24"/>
+              <line x1="410" y1="30" x2="450" y2="30" stroke="#0b1a24"/>
+              <text x="454" y="28" font-size="8" font-weight="700" fill="#8b1e1e">⑧ HEAT PANEL</text>
+              <text x="454" y="40" font-size="7" fill="#8b1e1e">4×4 equal emitters</text>
+              <text x="454" y="50" font-size="7">boom + side post</text>
+
+              <!-- 9 light plates (edge-on = vertical lines) -->
+              <line x1="366" y1="35" x2="366" y2="145" stroke="#8b1e1e" stroke-width="2.5"/>
+              <line x1="454" y1="55" x2="454" y2="145" stroke="#8b1e1e" stroke-width="2.5"/>
+              <text x="300" y="100" font-size="8" font-weight="700" fill="#8b1e1e">⑨ PLATE</text>
+              <line x1="340" y1="100" x2="364" y2="100" stroke="#8b1e1e"/>
+              <text x="456" y="90" font-size="8" font-weight="700" fill="#8b1e1e">⑨</text>
+
+              <!-- 10 fan (visible as small box on near plate in elevation - side opening) -->
+              <rect x="350" y="88" width="14" height="24" fill="none" stroke="#0b1a24" stroke-width="1.2"/>
+              <circle cx="357" cy="100" r="7" fill="none" stroke="#0b1a24"/>
+              <line x1="350" y1="88" x2="320" y2="30" stroke="#2a6a7a" stroke-width="0.7"/>
+              <text x="250" y="24" font-size="8" font-weight="700">⑩ OPENING FAN</text>
+              <text x="250" y="34" font-size="7">in side-plate aperture</text>
+
+              <!-- 11 dump -->
+              <polygon points="490,70 535,85 535,115 490,130" fill="none" stroke="#0b1a24" stroke-width="1.3"/>
+              <line x1="500" y1="130" x2="500" y2="200" stroke="#0b1a24" stroke-width="1.3"/>
+              <text x="510" y="75" font-size="8" font-weight="700">⑪ DUMP</text>
+              <text x="510" y="85" font-size="7">absorbs beam</text>
+
+              <!-- 12 meter parked -->
+              <rect x="385" y="165" width="40" height="28" fill="none" stroke="#0b1a24" stroke-dasharray="3 2"/>
+              <text x="388" y="182" font-size="7">⑫ meter (park)</text>
+
+              <!-- dims -->
+              <line x1="620" y1="100" x2="620" y2="200" stroke="#2a6a7a" stroke-width="0.9" marker-start="url(#arrF)" marker-end="url(#arrF)"/>
+              <text x="628" y="155" fill="#2a6a7a" font-size="9">100</text>
+              <line x1="620" y1="18" x2="620" y2="100" stroke="#2a6a7a" stroke-width="0.7" marker-start="url(#arrF)" marker-end="url(#arrF)"/>
+              <text x="628" y="60" fill="#2a6a7a" font-size="8">+55</text>
+              <text x="628" y="72" fill="#2a6a7a" font-size="7">panel</text>
+
+              <!-- station labels under board -->
+              <g fill="#2a6a7a" font-size="8">
+                <text x="45" y="240">S1</text>
+                <text x="122" y="240">S2</text>
+                <text x="208" y="240">S3</text>
+                <text x="328" y="240">S4</text>
+                <text x="398" y="240">S5</text>
+                <text x="488" y="240">S6</text>
+              </g>
+              <text x="140" y="258" font-size="9" fill="#0b1a24">STRUCTURE FLOW → source · focus · sample/thermal · terminate</text>
+              <text x="140" y="272" font-size="8" fill="#2a6a7a">Posts under ④⑤⑥⑪ are load-bearing vertical members of the optical structure</text>
+            </g>
+          </svg>
+          <div class="callout-legend">
+            <strong>FRONT VIEW — WHAT EACH PART BUILDS</strong>
+            ②–③ source train on CL · ④–⑤ focusing structure on posts · ⑥–⑦ sample interface · ⑧–⑩ thermal enclosure above/beside sample · ⑪ beam termination · ①+⑬ floor and frame of the whole structure
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Side elevation at S5 — looking −X · enclosure cross-section</h2>
+          <svg viewBox="0 0 400 360" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrS" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+                <path d="M0,0 L6,3 L0,6 Z" fill="#2a6a7a"/>
+              </marker>
+            </defs>
+            <g transform="translate(50,30)" font-family="Consolas, monospace">
+              <!-- board -->
+              <rect x="0" y="240" width="280" height="22" fill="#e8e1d0" stroke="#0b1a24" stroke-width="1.5"/>
+              <text x="8" y="255" font-size="8">① breadboard (width 300)</text>
+
+              <!-- stage post + base -->
+              <line x1="140" y1="180" x2="140" y2="240" stroke="#0b1a24" stroke-width="2"/>
+              <rect x="105" y="168" width="70" height="14" fill="none" stroke="#0b1a24" stroke-width="1.3"/>
+              <text x="150" y="178" font-size="8" font-weight="700">⑥ XY STAGE</text>
+              <ellipse cx="140" cy="155" rx="20" ry="10" fill="none" stroke="#0b1a24" stroke-width="1.3"/>
+              <text x="165" y="152" font-size="8" font-weight="700">⑦ DISH</text>
+              <line x1="140" y1="155" x2="200" y2="120" stroke="#2a6a7a" stroke-width="0.7"/>
+              <text x="202" y="118" font-size="7" fill="#2a6a7a">focus / sample</text>
+
+              <!-- light plates full face -->
+              <rect x="30" y="70" width="6" height="130" fill="none" stroke="#8b1e1e" stroke-width="2"/>
+              <rect x="244" y="70" width="6" height="130" fill="none" stroke="#8b1e1e" stroke-width="2"/>
+              <!-- plate posts -->
+              <line x1="20" y1="200" x2="20" y2="240" stroke="#0b1a24"/>
+              <line x1="33" y1="200" x2="33" y2="240" stroke="#0b1a24"/>
+              <line x1="247" y1="200" x2="247" y2="240" stroke="#0b1a24"/>
+              <line x1="260" y1="200" x2="260" y2="240" stroke="#0b1a24"/>
+              <text x="0" y="65" font-size="8" font-weight="700" fill="#8b1e1e">⑨ LIGHT</text>
+              <text x="0" y="76" font-size="8" font-weight="700" fill="#8b1e1e">PLATE</text>
+              <text x="252" y="65" font-size="8" font-weight="700" fill="#8b1e1e">⑨ LIGHT</text>
+              <text x="252" y="76" font-size="8" font-weight="700" fill="#8b1e1e">PLATE</text>
+              <text x="0" y="220" font-size="7">plate posts</text>
+
+              <!-- heat panel top -->
+              <rect x="80" y="48" width="120" height="14" fill="none" stroke="#8b1e1e" stroke-width="1.6"/>
+              <!-- 4x4 cell grid suggestion -->
+              <g stroke="#8b1e1e" stroke-width="0.5" opacity="0.8">
+                <line x1="110" y1="48" x2="110" y2="62"/><line x1="140" y1="48" x2="140" y2="62"/><line x1="170" y1="48" x2="170" y2="62"/>
+                <line x1="80" y1="55" x2="200" y2="55"/>
+              </g>
+              <line x1="200" y1="55" x2="230" y2="55" stroke="#0b1a24"/>
+              <line x1="230" y1="55" x2="230" y2="100" stroke="#0b1a24"/>
+              <text x="210" y="40" font-size="8" font-weight="700" fill="#8b1e1e">⑧ HEAT PANEL</text>
+              <text x="210" y="30" font-size="7" fill="#8b1e1e">uniform 4×4 emitters</text>
+              <text x="210" y="95" font-size="7">boom to +Y post</text>
+
+              <!-- boom post off to +Y -->
+              <line x1="230" y1="100" x2="230" y2="240" stroke="#0b1a24" stroke-width="1.5"/>
+              <circle cx="230" cy="240" r="10" fill="none" stroke="#0b1a24"/>
+              <text x="242" y="200" font-size="7">heat-panel</text>
+              <text x="242" y="210" font-size="7">support post</text>
+
+              <!-- encased zone -->
+              <rect x="40" y="75" width="200" height="85" fill="none" stroke="#2a6a7a" stroke-dasharray="5 3"/>
+              <text x="85" y="125" font-size="9" fill="#2a6a7a" font-weight="700">ENCASED HEAT</text>
+              <text x="78" y="138" font-size="8" fill="#2a6a7a">(between light plates)</text>
+
+              <!-- fan in opening of -Y plate -->
+              <circle cx="33" cy="120" r="18" fill="#efe9db" stroke="#0b1a24" stroke-width="1.5"/>
+              <circle cx="33" cy="120" r="5" fill="#0b1a24"/>
+              <g stroke="#0b1a24" stroke-width="1">
+                <line x1="33" y1="120" x2="48" y2="112"/>
+                <line x1="33" y1="120" x2="48" y2="128"/>
+                <line x1="33" y1="120" x2="20" y2="108"/>
+                <line x1="33" y1="120" x2="18" y2="130"/>
+              </g>
+              <line x1="15" y1="120" x2="-5" y2="90" stroke="#2a6a7a"/>
+              <text x="-40" y="78" font-size="8" font-weight="700">⑩ FAN</text>
+              <text x="-48" y="90" font-size="7">at plate opening</text>
+              <text x="-48" y="100" font-size="7">moves air / heat</text>
+
+              <!-- beam entering from -X (dot = coming at you was front; here from left of page = upstream) -->
+              <circle cx="140" cy="155" r="3" fill="#c4a35a"/>
+              <text x="95" y="195" font-size="7" fill="#c4a35a">beam along +X (into page from front view)</text>
+
+              <!-- width dim -->
+              <line x1="30" y1="280" x2="250" y2="280" stroke="#2a6a7a" marker-start="url(#arrS)" marker-end="url(#arrS)"/>
+              <text x="100" y="295" fill="#2a6a7a" font-size="9">plates span sample</text>
+              <line x1="30" y1="70" x2="30" y2="200" stroke="#2a6a7a" stroke-width="0.6"/>
+              <text x="-45" y="140" fill="#2a6a7a" font-size="8" transform="rotate(-90 -45,140)">plate height</text>
+
+              <text x="20" y="320" font-size="8">CROSS-SECTION: plates = walls · panel = ceiling emitter · dish = floor target · fan = wall opening</text>
+            </g>
+          </svg>
+          <div class="callout-legend">
+            <strong>SIDE VIEW — STRUCTURE AT SAMPLE</strong>
+            Vertical members: stage post, plate posts, heat-panel post. Horizontal: stage deck, heat-panel boom. Walls: light plates (9). Opening insert: fan (10). Ceiling: heat panel (8).
+          </div>
+        </div>
+    </div>
+
+    <table class="bom">
+      <thead>
+        <tr>
+          <th>#</th><th>Part No.</th><th>Type</th><th>Description</th><th>Qty</th><th>Station</th><th>Key dims (mm)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>RWT-BB-600</td><td>STRUCTURE</td><td>Optical breadboard</td><td>1</td><td>S0</td><td>600 × 300 × 20</td></tr>
+        <tr><td>13</td><td>RWT-RAIL</td><td>STRUCTURE</td><td>Enclosure rails</td><td>1</td><td>S0</td><td>~160 H frame</td></tr>
+        <tr><td>2</td><td>RWT-SS-001</td><td>SOURCE</td><td>Solar simulator</td><td>1</td><td>S1 X60</td><td>80 × 120 × 100; port Ø40</td></tr>
+        <tr><td>3</td><td>RWT-SH-ND</td><td>SOURCE</td><td>Shutter + ND wheel</td><td>1</td><td>S2 X130</td><td>Wheel Ø70</td></tr>
+        <tr><td>4</td><td>RWT-FR-068</td><td>OPTICS</td><td>Primary Fresnel</td><td>1</td><td>S3 X220</td><td>Clear Ø68</td></tr>
+        <tr><td>5</td><td>RWT-OBJ-NA</td><td>OPTICS</td><td>Secondary objective</td><td>1</td><td>S4 X340</td><td>Ø28 × 45</td></tr>
+        <tr><td>6–7</td><td>RWT-XY / DISH</td><td>SAMPLE</td><td>XY stage + dish</td><td>1+</td><td>S5 X410</td><td>Stage 70²; dish Ø35</td></tr>
+        <tr><td>8</td><td>RWT-HP-080</td><td>THERMAL</td><td>Heat panel 4×4</td><td>1</td><td>S5a</td><td>80 × 80 × 10</td></tr>
+        <tr><td>9</td><td>RWT-LP-004</td><td>THERMAL</td><td>Side light plates</td><td>2</td><td>S5b</td><td>t = 4</td></tr>
+        <tr><td>10</td><td>RWT-FAN-036</td><td>THERMAL</td><td>Opening fan</td><td>1</td><td>S5c</td><td>Ø36 × 12 deep</td></tr>
+        <tr><td>11</td><td>RWT-DUMP-01</td><td>SAFETY</td><td>Beam dump</td><td>1</td><td>S6 X500</td><td>Absorptive wedge</td></tr>
+        <tr><td>12</td><td>RWT-PM-001</td><td>METROLOGY</td><td>Power meter</td><td>1</td><td>M1</td><td>Off-axis park</td></tr>
+      </tbody>
+    </table>
+
+    <div class="notes">
+      <div><strong>ASSEMBLY:</strong> Rails → source train (2–3) → optics (4–5) → stage/dish (6–7) → heat panel (8) → light plates (9) → opening fan (10) → dump (11). Align per optical_alignment.md.</div>
+      <div><strong>ACCEPTANCE:</strong> Measured focus FWHM ≤ 50 µm; three repeat alignments; calibrated I(r) logged under data/raw/.</div>
+      <div><strong>HAZARD:</strong> Concentrated optical radiation. PPE + dump before power. No human/animal exposure.</div>
+      <div><strong>MASTER:</strong> Geometry from optical_bench.scad / STL. Do not scale this sheet for fabrication without checking CAD.</div>
+    </div>
+  </div>
+</body>
+</html>

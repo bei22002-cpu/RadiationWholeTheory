@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RWT-OB-001 Rev B — Detail Drawings (per part)</title>
+<style>
+  :root { --bg:#2a3038; --ink:#12171d; --accent:#1560a8; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:#e6ebf1;
+    font:13px/1.5 "Segoe UI",system-ui,sans-serif; }
+  #wrap { display:grid; grid-template-columns:246px 1fr; min-height:100vh; }
+
+  nav { position:sticky; top:0; align-self:start; height:100vh; overflow-y:auto;
+    background:#151b24; border-right:1px solid #2b3644; padding:14px 0; }
+  nav h1 { margin:0 14px 2px; font-size:14px; letter-spacing:.03em; }
+  nav .sub { margin:0 14px 12px; font-size:11px; color:#8b97a6; }
+  nav a { display:block; padding:5px 14px; color:#dfe6ee; text-decoration:none;
+    font-size:12px; border-left:2px solid transparent; }
+  nav a:hover { background:#1b2530; border-left-color:var(--accent); }
+  nav a .pn { color:#4db4ff; font-weight:600; }
+  nav a .nm { color:#98a4b2; font-size:11px; display:block; }
+  nav .grp { margin:12px 14px 4px; font-size:10px; letter-spacing:.12em;
+    text-transform:uppercase; color:#6d7987; }
+  nav .tools { padding:0 14px 12px; display:flex; gap:6px; flex-wrap:wrap; }
+  nav button { background:#1b232e; color:#dfe6ee; border:1px solid #2b3644;
+    border-radius:5px; padding:5px 9px; font:inherit; font-size:11.5px; cursor:pointer; }
+  nav button:hover { border-color:var(--accent); color:#fff; }
+  nav .note { margin:10px 14px; font-size:11px; color:#8b97a6; line-height:1.6; }
+
+  main { padding:22px 22px 60px; }
+  .sheetwrap { margin:0 auto 26px; max-width:1180px; }
+  svg.sheet { width:100%; height:auto; background:#fff; display:block;
+    box-shadow:0 6px 26px rgba(0,0,0,.45); }
+
+  @media print {
+    :root { --bg:#fff; }
+    html,body { background:#fff; }
+    #wrap { display:block; }
+    nav { display:none; }
+    main { padding:0; }
+    .sheetwrap { max-width:none; margin:0; page-break-after:always;
+      break-after:page; }
+    svg.sheet { box-shadow:none; }
+    @page { size:A3 landscape; margin:0; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <nav>
+    <h1>RWT-OB-001 Rev B</h1>
+    <div class="sub">Detail drawings &mdash; one sheet per part</div>
+    <div class="tools">
+      <button onclick="window.print()">Print / PDF</button>
+      <button onclick="document.documentElement.scrollTop=0">Top</button>
+    </div>
+    <div class="note">
+      Third-angle projection. All dimensions in millimetres.<br />
+      General tolerances and the datum scheme are in
+      <a href="FABRICATION_PACKAGE.md" style="color:#4db4ff">FABRICATION_PACKAGE.md</a> &sect;2&ndash;3.
+    </div>
+    <div id="index"></div>
+  </nav>
+  <main id="sheets"></main>
+</div>
+
+<script>
+/* =====================================================================
+   RWT-OB-001 Rev B  --  PER-PART DETAIL DRAWING GENERATOR
+
+   A small 2D drafting engine. Each part is described as data (view
+   outlines, holes, hidden detail, dimensions, notes) and the engine
+   renders a dimensioned A3 sheet in third-angle projection with a
+   title block, tolerance block and notes block.
+
+   Everything is drawn in PAPER MILLIMETRES on a 420 x 297 viewBox, so
+   the printed sheet is true A3 and stated view scales are real.
+
+   Part geometry is in PART MILLIMETRES with the origin at the lower-left
+   of each view's bounding box, y up. The engine flips y for SVG.
+
+   Source of truth for materials, finishes and tolerances:
+   custom_parts_schedule.csv.  Do not change a dimension here without
+   updating that schedule, the master CAD and the QC records.
+   ===================================================================== */
+
+/* ---------- shape constructors (part-space) ---------- */
+const R  = (x,y,w,h,o={}) => ({k:'r', x,y,w,h, ...o});
+const C  = (x,y,d,o={})   => ({k:'c', x,y,d, ...o});
+const PG = (pts,o={})     => ({k:'p', pts, ...o});
+const LN = (x1,y1,x2,y2,o={}) => ({k:'l', x1,y1,x2,y2, ...o});
+const CLH= (y,x1,x2)      => ({k:'l', x1,y1:y,x2,y2:y, cls:'ctr'});
+const CLV= (x,y1,y2)      => ({k:'l', x1:x,y1,x2:x,y2, cls:'ctr'});
+const CM = (x,y,r)        => ({k:'cm', x,y,r});           // centre mark
+const SLOT=(x,y,len,d,o={})=>({k:'slot', x,y,len,d, ...o}); // vertical slot
+
+/* ---------- dimension constructors ---------- */
+const DH = (x1,x2,y,off,t,o={}) => ({k:'h', x1,x2,y,off,t, ...o});
+const DV = (y1,y2,x,off,t,o={}) => ({k:'v', y1,y2,x,off,t, ...o});
+const DD = (x,y,d,a,len,t)      => ({k:'d', x,y,d,a,len,t});  // dia leader
+const NT = (x,y,a,len,t)        => ({k:'n', x,y,a,len,t});    // plain leader
+
+const rad = a => a * Math.PI / 180;
+const pcd = (cx,cy,r,a) => [cx + r*Math.cos(rad(a)), cy + r*Math.sin(rad(a))];
+
+/* =====================================================================
+   PART DEFINITIONS
+   ===================================================================== */
+const SHEETS = [];
+
+/* ---------- RWT-101 Heat panel chassis ---------- */
+(() => {
+  const cells = [10,30,50,70];
+  const top = { label:'TOP (cell face)', w:80, h:80, shapes:[], dims:[] };
+  top.shapes.push(R(0,0,80,80,{fill:1}));
+  for (const cx of cells) for (const cy of cells) {
+    top.shapes.push(R(cx-8, cy-8, 16, 16));
+    top.shapes.push(C(cx, cy, 2.5), CM(cx, cy, 5));
+  }
+  for (const [x,y] of [[30,30],[50,30],[30,50],[50,50]]) top.shapes.push(C(x,y,4.6));
+  top.shapes.push(C(15,40,4), C(65,40,4));
+  top.shapes.push(CLV(40,-6,86), CLH(40,-6,86));
+  top.dims.push(
+    DH(0,80,0,-16,'80.0'), DV(0,80,0,-16,'80.0'),
+    DH(10,30,80,9,'20.00 ±0.05'), DH(10,70,80,19,'60.00 ±0.05'),
+    DH(0,10,80,29,'10.0'),
+    DH(0,15,0,-26,'15.0'), DH(0,65,0,-36,'65.0'), DV(0,40,80,9,'40.0'),
+    DD(10,10,2.5,215,20,'M3×0.5 ▼6\n16 PLACES'),
+    DD(30,30,4.6,45,20,'Ø4.6 THRU\n4 PLACES — F-08'),
+    DD(15,40,4,150,24,'Ø4.00 H7 ▼10\n2 PLACES'),
+    NT(10,18,100,16,'16.0 × 16.0 ▼2.0\nCELL RECESS, 16 PLACES'));
+
+  const front = { label:'FRONT', w:80, h:16, shapes:[], dims:[] };
+  front.shapes.push(R(0,0,80,10,{fill:1}), R(10,10,60,6,{fill:1}));
+  front.dims.push(DH(0,80,0,-10,'80.0'), DV(0,10,80,9,'10.0'), DV(10,16,80,19,'6.0'));
+
+  const side = { label:'RIGHT SIDE (fin detail)', w:80, h:16, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,80,10,{fill:1}));
+  for (let i=0;i<8;i++) side.shapes.push(R(8+i*9,10,2,6,{fill:1}));
+  side.dims.push(DH(0,80,0,-10,'80.0'), DH(8,17,16,9,'9.0 PITCH'),
+    NT(9,13,120,20,'2.0 WIDE × 6.0 TALL FIN\n8 PLACES'));
+
+  SHEETS.push({ pn:'RWT-101', name:'Heat panel chassis, 4 × 4 cell', qty:1,
+    mat:'6061-T6 (MAT-2)', stock:'90 × 90 × 16 plate',
+    finish:'Black anodise Type II cl.2, matt, 15–25 µm',
+    tolClass:'3.2, controlled cell pitch', sta:'S5a · Z 155', step:6,
+    views:{top,front,side},
+    notes:[
+      'Machine the 4 × 4 cell grid in ONE setup to hold the 20.00 ±0.05 cumulative pitch. Cumulative error across the 60.00 span is what the uniformity spec depends on.',
+      'Chassis flatness 0.10 over 80. A bowed chassis fails the ±10% heat uniformity acceptance (QC-THM-01).',
+      'Anodise AFTER all machining and tapping. Mask the two Ø4.00 H7 dowel holes.',
+      'Matt black anodise is mandatory — specular finish creates stray reflections and fails QC-SAF-02.',
+      'ASSEMBLY: torque the 16 M3 emitter screws in a CROSS PATTERN at 1.0 N·m. Sequential tightening bows the chassis.',
+      'ASSEMBLY: the 4 × Ø4.6 holes take F-08 M4×20 THROUGH F-22 PTFE isolator washers. The isolators are mandatory — see sheet note on RWT-102.' ]});
+})();
+
+/* ---------- RWT-102 Heat panel boom arm ---------- */
+(() => {
+  const top = { label:'TOP', w:70, h:20, shapes:[], dims:[] };
+  top.shapes.push(R(0,0,70,20,{fill:1}), C(58,10,12.7), CM(58,10,9),
+    R(54.75,10,6.5,10), C(12,10,3.3), CM(12,10,5), C(32,10,3.3), CM(32,10,5),
+    CLH(10,-6,76));
+  top.dims.push(DH(0,70,0,-13,'70.0'), DV(0,20,0,-13,'20.0'),
+    DH(0,58,20,9,'58.0'), DH(0,12,0,-23,'12.0'), DH(0,32,0,-33,'32.0'),
+    DV(0,10,70,9,'10.0'),
+    DD(58,10,12.7,-60,22,'Ø12.70 H7 THRU\nPERP. 0.1/10 TO FACE'),
+    DD(12,10,3.3,200,20,'M4×0.7 ▼10\n2 PLACES'),
+    NT(58,16.5,70,18,'6.5 WIDE CLAMP SLOT\nTHROUGH TO EDGE'));
+
+  const front = { label:'FRONT', w:70, h:12, shapes:[], dims:[] };
+  front.shapes.push(R(0,0,70,12,{fill:1}));
+  front.dims.push(DH(0,70,0,-10,'70.0'), DV(0,12,70,9,'12.0'));
+
+  const side = { label:'RIGHT SIDE', w:20, h:12, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,20,12,{fill:1}),
+    LN(3.65,0,3.65,12,{cls:'hid'}), LN(16.35,0,16.35,12,{cls:'hid'}));
+  side.dims.push(DH(0,20,0,-10,'20.0'));
+
+  SHEETS.push({ pn:'RWT-102', name:'Heat panel boom arm', qty:1,
+    mat:'6061-T6 (MAT-1)', stock:'80 × 25 × 14 bar', finish:'Mill finish, deburred',
+    tolClass:'3.2, bore H7', sta:'S5a', step:6,
+    views:{top,front,side},
+    notes:[
+      'Bore the Ø12.70 H7 post hole perpendicular to the mounting face within 0.1 over 10. A skewed bore tilts the whole heat panel.',
+      'The 6.5 clamp slot must let the bore grip a Ø12.7 post without crushing it. Break all slot edges.',
+      'ASSEMBLY — CRITICAL: RWT-101 attaches through 4 × F-22 PTFE isolator washers. Without them, panel heat conducts down the boom into the optical post and the focus walks off during long exposures, mimicking a real biological time-dependence.' ]});
+})();
+
+/* ---------- RWT-103 / RWT-104 Light plate frames (handed) ---------- */
+function plateFrame(isRH) {
+  const B = 8;                       // dovetail height below the frame
+  const front = { label:'FRONT (inner face)', w:100, h:100+B, shapes:[], dims:[] };
+  front.shapes.push(R(0,B,100,100,{fill:1}));
+  front.shapes.push(R(8,B+5,84,90,{cls:'hid'}));      // diffuser pocket
+  front.shapes.push(R(12,B+9,76,82));                 // clear window
+  for (const [x,y] of [[14,12],[86,12],[14,88],[86,88]])
+    front.shapes.push(C(x,B+y,2.5), CM(x,B+y,5));
+  for (const cx of [25,75])
+    front.shapes.push(PG([[cx-10,B],[cx+10,B],[cx+6.4,0],[cx-6.4,0]],{fill:1}));
+  if (isRH) front.shapes.push(C(50,B+48,36.2), CM(50,B+48,24), CLV(50,B+18,B+78));
+  front.dims.push(
+    DH(0,100,B,-14,'100.0'), DV(B,B+100,0,-14,'100.0'),
+    DH(12,88,B+100,9,'76.0'), DV(B+9,B+91,100,9,'82.0'),
+    DH(0,12,B+100,19,'12.0'), DV(B,B+9,0,-24,'9.0'),
+    DD(14,B+12,2.5,215,20,'M3×0.5 ▼5\n4 PLACES'));
+  if (isRH) front.dims.push(
+    DD(50,B+48,36.2,35,20,'Ø36.0 +0.2/0\nFAN BORE\nRH ONLY'),
+    DV(B,B+48,100,19,'48.0'), DH(0,50,B+100,29,'50.0'));
+
+  const side = { label:'RIGHT SIDE', w:6, h:100+B, shapes:[], dims:[] };
+  side.shapes.push(R(0,B,6,100,{fill:1}), R(0,B+5,3.2,90,{cls:'hid'}));
+  side.dims.push(DH(0,6,B+100,9,'6.0'),
+    NT(1.6,B+50,0,16,'3.2 ▼ POCKET'));
+
+  const top = { label:'TOP', w:100, h:6, shapes:[], dims:[] };
+  top.shapes.push(R(0,0,100,6,{fill:1}), C(25,3,4.6), C(75,3,4.6));
+  top.dims.push(DH(25,75,6,9,'50.0'), DH(0,25,0,-10,'25.0'),
+    DD(25,3,4.6,215,18,'Ø4.6 THRU\n2 PLACES — F-07'));
+
+  const detail = { label:'DETAIL A — DOVETAIL (2:1)', w:24, h:12, shapes:[], dims:[],
+    forceScale:2 };
+  detail.shapes.push(PG([[2,10],[22,10],[18.4,2],[5.6,2]],{fill:1}),
+    LN(0,10,24,10,{cls:'ctr'}));
+  detail.dims.push(DH(2,22,10,7,'20.0'), DH(5.6,18.4,2,-7,'12.8'),
+    DV(2,10,22,7,'8.0'), NT(18.4,6,-30,14,'24° FLANK\nTYP. BOTH SIDES'));
+
+  return { front, side, top, detail };
+}
+(() => {
+  const v = plateFrame(false);
+  SHEETS.push({ pn:'RWT-103', name:'Light plate frame, LH (−Y side)', qty:1,
+    mat:'6061-T6 (MAT-1)', stock:'110 × 110 × 8 plate',
+    finish:'Mill finish; inner face matt black anodise',
+    tolClass:'3.2, flatness 0.10/100', sta:'S5b · Y 104', step:7,
+    views:{front:v.front, side:v.side, top:v.top, detail:v.detail},
+    notes:[
+      'HANDED PART — mirror image of RWT-104. This LH frame has NO fan bore. If a Ø36 bore appears on this frame the two have been swapped; swap them back rather than drilling the other one.',
+      'Flatness 0.10 over 100 on the inner face. The assembled pair must be parallel to each other within 1.0° (QC-DIM-06c), and frame flatness is what makes that achievable.',
+      'Pocket depth 3.2 holds the 3.0 borosilicate diffuser plus 0.2 clearance. Do not machine deeper — the retainer clips will not seat.',
+      'ASSEMBLY: the M6 holes in the mating RWT-105 risers are slotted. Set parallelism and gap symmetry FIRST, then torque, then re-check.',
+      'ASSEMBLY: do not overtighten the M3 retainer clips (1.0 N·m) — borosilicate cracks.' ]});
+})();
+(() => {
+  const v = plateFrame(true);
+  SHEETS.push({ pn:'RWT-104', name:'Light plate frame, RH (+Y side, fan bore)', qty:1,
+    mat:'6061-T6 (MAT-1)', stock:'110 × 110 × 8 plate',
+    finish:'Mill finish; inner face matt black anodise',
+    tolClass:'3.2, flatness 0.10/100', sta:'S5b · Y 196', step:7,
+    hold:'NCR-001 — FAN BORE FALLS INSIDE THE DIFFUSER WINDOW',
+    views:{front:v.front, side:v.side, top:v.top, detail:v.detail},
+    notes:[
+      'DO NOT MACHINE. NCR-001: the Ø36.0 fan bore at local z 48 falls inside the 76 × 82 diffuser window, so it lands in open air, not in solid material. The window and the fan cannot both occupy the sample height. A design decision is required before this part is released — see inspection_qc.md, non-conformance register.',
+      'All other features on this sheet are correct and unaffected; only the fan bore and the window extent are in question.',
+      'HANDED PART — mirror image of RWT-103. ONLY this frame carries the Ø36.0 fan bore and the S5c keyway.',
+      'Fan bore centre is shown 48.0 above the frame bottom. With the frame bottom at Z = 60 that is the S5c station height of Z = 108 ±0.3 (QC-RCV-10). Any relocation moves station S5c and must be carried through the station table, the 3D blueprint and QC-RCV-10.',
+      'Flatness 0.10 over 100 on the inner face; assembled pair parallel within 1.0°.',
+      'ASSEMBLY: no fan structure may come within 15 mm of the beam centreline (QC-DIM-07b).' ]});
+})();
+
+/* ---------- RWT-105 Light plate riser bracket ---------- */
+(() => {
+  const front = { label:'FRONT', w:30, h:60, shapes:[], dims:[] };
+  front.shapes.push(R(0,0,30,60,{fill:1}),
+    PG([[5,60],[25,60],[21.4,52],[8.6,52]],{cls:'hid'}),
+    C(15,30,3.3), CM(15,30,5), C(15,48,3.3), CM(15,48,5));
+  front.dims.push(DH(0,30,0,-11,'30.0'), DV(0,60,0,-11,'60.0'),
+    DV(0,30,30,9,'30.0'), DV(0,48,30,19,'48.0'),
+    DD(15,30,3.3,200,18,'M4×0.7 ▼8\n2 PLACES'),
+    NT(15,56,60,18,'DOVETAIL FEMALE\n20.2 × 8.1 — SEE RWT-103 DET. A'));
+
+  const side = { label:'RIGHT SIDE', w:30, h:60, shapes:[], dims:[] };
+  side.shapes.push(PG([[0,0],[30,0],[30,8],[8,8],[8,60],[0,60]],{fill:1}));
+  side.dims.push(DH(0,30,0,-11,'30.0'), DV(0,60,30,9,'60.0'),
+    DH(0,8,60,9,'8.0'), DV(0,8,0,-21,'8.0'));
+
+  const top = { label:'TOP (foot)', w:30, h:30, shapes:[], dims:[] };
+  top.shapes.push(R(0,0,30,30,{fill:1}),
+    SLOT(8,12,12,6.6), SLOT(22,12,12,6.6), CLV(8,8,28), CLV(22,8,28));
+  top.dims.push(DH(0,30,0,-11,'30.0'), DV(0,30,30,9,'30.0'),
+    DH(8,22,30,9,'14.0'), DV(12,24,0,-11,'12.0'),
+    NT(8,18,140,22,'6.6 WIDE × 12 LONG SLOT\n2 PLACES — GIVES ±6 ADJUST'));
+
+  SHEETS.push({ pn:'RWT-105', name:'Light plate riser bracket', qty:4,
+    mat:'6061-T6 (MAT-1)', stock:'70 × 35 × 10 bar', finish:'Mill finish, deburred',
+    tolClass:'3.2', sta:'S5b', step:7,
+    views:{front,side,top},
+    notes:[
+      'The two M6 foot holes are SLOTTED, giving ±6 mm of lateral adjustment. This is how the light plate parallelism and gap symmetry get set on assembly.',
+      'Dovetail female is 20.2 × 8.1 — that is 0.2 clearance on the 20.0 × 8.0 male on the plate frames. Do not machine to nominal or the parts will not engage.',
+      'ASSEMBLY: torque F-03 M6×25 to 8.0 N·m ONLY after parallelism (≤1.0°) and gap symmetry (±2.0) are verified, then re-check both — the plates shift as the slots clamp.',
+      '4 required: 2 per light plate frame.' ]});
+})();
+
+/* ---------- RWT-106 Fan adapter ring ---------- */
+(() => {
+  const cx=28, cy=28;
+  const front = { label:'FRONT', w:56, h:58, shapes:[], dims:[] };
+  front.shapes.push(C(cx,cy,56,{fill:1}), C(cx,cy,36.2));
+  for (const [dx,dy] of [[16,16],[-16,16],[16,-16],[-16,-16]])
+    front.shapes.push(C(cx+dx,cy+dy,3.4));
+  for (const a of [45,135,225,315]) {
+    const [x,y] = pcd(cx,cy,24,a);
+    front.shapes.push(C(x,y,2.5), CM(x,y,4.5));
+  }
+  front.shapes.push(R(cx-2,54,4,3), CLV(cx,-4,58), CLH(cy,-4,60), CM(cx,cy,32));
+  front.dims.push(
+    DD(cx,cy,56,120,26,'Ø56.0'),
+    DD(cx,cy,36.2,-35,28,'Ø36.0 +0.2/0 THRU\nCONCENTRIC 0.1 TIR'),
+    DH(cx-16,cx+16,cy-16,-24,'32.0 SQ'),
+    DD(cx+16,cy-16,3.4,-80,20,'Ø3.4 THRU\n4 PLACES — TO FAN FRAME'),
+    NT(pcd(cx,cy,24,135)[0], pcd(cx,cy,24,135)[1], 150, 22,
+      'M3×0.5 ▼5 ON Ø48.0 PCD\n4 PLACES — TO RWT-104'),
+    NT(cx,57,75,20,'4.0 × 3.0 KEY NOTCH\nS5c — SEE NOTE 2'));
+
+  const side = { label:'RIGHT SIDE', w:56, h:8, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,56,8,{fill:1}),
+    LN(9.9,0,9.9,8,{cls:'hid'}), LN(46.1,0,46.1,8,{cls:'hid'}));
+  side.dims.push(DV(0,8,56,9,'8.0'), DH(0,56,0,-10,'56.0'));
+
+  SHEETS.push({ pn:'RWT-106', name:'Fan adapter ring', qty:1,
+    mat:'6061-T6 (MAT-1)', stock:'60 dia × 10 round', finish:'Mill finish, deburred',
+    tolClass:'3.2, bore +0.2/0', sta:'S5c · Z 108', step:8,
+    views:{front,side},
+    notes:[
+      'Bore Ø36.0 +0.2/0 must seat the 40 mm fan frame with no air bypass. Concentric to the OD within 0.1 TIR.',
+      'KEY NOTCH: the 4.0 × 3.0 notch is the S5c key. It engages the keyway on RWT-104 only, so this ring physically cannot be fitted to the LH frame. Do not omit it and do not add a matching notch to RWT-103.',
+      'ASSEMBLY: fan airflow direction is OUTWARD (extracting from the enclosure).',
+      'ASSEMBLY: no part of the fan or ring may come within 15 mm of the beam centreline.' ]});
+})();
+
+/* ---------- RWT-107 Beam dump body ---------- */
+(() => {
+  const front = { label:'FRONT (entrance face)', w:60, h:60, shapes:[], dims:[] };
+  front.shapes.push(R(0,0,60,60,{fill:1}), C(30,30,25), CM(30,30,17),
+    CLV(30,-5,65), CLH(30,-5,65));
+  front.dims.push(DH(0,60,0,-11,'60.0'), DV(0,60,0,-11,'60.0'),
+    DD(30,30,25,50,24,'Ø25.0 ENTRANCE\nCONCENTRIC TO CL ≤1.0'),
+    DV(0,30,60,9,'30.0'));
+
+  const side = { label:'SECTION A–A', w:70, h:60, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,60,60,{cls:'sect'}));
+  side.shapes.push(PG([[0,17.5],[10,17.5],[10,16.6],[60,29.5],
+                       [60,30.5],[10,43.4],[10,42.5],[0,42.5]],{void:1}));
+  for (let i=0;i<12;i++) side.shapes.push(R(60,1.5+i*5,10,2,{fill:1}));
+  side.shapes.push(CLH(30,-5,72));
+  for (const x of [12,48]) side.shapes.push(LN(x,0,x,12,{cls:'hid'}));
+  side.dims.push(DH(0,60,0,-11,'60.0'), DV(0,60,0,-11,'60.0'),
+    DH(10,60,60,9,'50.0 CAVITY DEPTH'),
+    NT(35,30,60,22,'30.0° ±0.5 INCLUDED\nWEDGE CAVITY'),
+    NT(65,30,20,16,'12 × 2.0 FIN, 5.0 PITCH\nDO NOT COAT'),
+    NT(12,6,230,20,'M6×1.0 ▼12, 4 PLACES\n+ 2 × Ø4.00 H7 ▼10 DOWEL'));
+
+  const top = { label:'TOP', w:70, h:60, shapes:[], dims:[] };
+  top.shapes.push(R(0,0,60,60,{fill:1}));
+  for (let i=0;i<12;i++) top.shapes.push(R(60,1.5+i*5,10,2,{fill:1}));
+  top.dims.push(DH(0,60,0,-11,'60.0'), DH(60,70,0,-11,'10.0'));
+
+  SHEETS.push({ pn:'RWT-107', name:'Beam dump body, 30° wedge cavity', qty:1,
+    mat:'6061-T6 (MAT-2)', stock:'70 × 70 × 70 block',
+    finish:'Black anodise Type II + MAT-7 absorptive coat IN CAVITY ONLY',
+    tolClass:'3.2, wedge 30.0° ±0.5', sta:'S6 · X 480', step:10,
+    views:{front, side, top},
+    notes:[
+      'SAFETY CRITICAL PART. The wedge cavity is geometrically sized to give at least three internal bounces before any escape path exists. Do not substitute a shallower angle or a flat-bottomed bore.',
+      'Apply the MAT-7 absorptive coating (diffuse, ε ≥ 0.95, rated ≥ 5 kW/cm² transient) to the CAVITY ONLY, after all machining and tapping.',
+      'DO NOT COAT THE FINS. They rely on bare-aluminium emissivity to radiate the absorbed load. Coating them defeats the thermal design.',
+      'The 2 × Ø4.00 H7 dowels in the base carry the shear load so the 4 × M6 bolts see tension only.',
+      'ASSEMBLY: the IL4 dump-present interlock switch means the source cannot be energised with this part removed. Zero operator line-of-sight past the dump is required (QC-SAF-01).' ]});
+})();
+
+/* ---------- RWT-108 Dish holder insert ---------- */
+(() => {
+  const cx=32, cy=32;
+  const top = { label:'TOP', w:64, h:64, shapes:[], dims:[] };
+  top.shapes.push(C(cx,cy,60,{fill:1}), C(cx,cy,35.2,{cls:'hid'}), C(cx,cy,20));
+  for (const a of [0,120,240]) {
+    const [x0,y0] = pcd(cx,cy,30,a), [x1,y1] = pcd(cx,cy,32,a);
+    const nx = -Math.sin(rad(a))*4, ny = Math.cos(rad(a))*4;
+    top.shapes.push(PG([[x0+nx,y0+ny],[x1+nx,y1+ny],[x1-nx,y1-ny],[x0-nx,y0-ny]],{fill:1}));
+  }
+  for (const a of [60,180,300]) {
+    const [x,y] = pcd(cx,cy,26,a);
+    top.shapes.push(C(x,y,2.5), CM(x,y,4.5));
+  }
+  top.shapes.push(CLV(cx,-4,66), CLH(cy,-4,66), CM(cx,cy,36));
+  top.dims.push(DD(cx,cy,60,110,26,'Ø60.0'),
+    DD(cx,cy,35.2,-40,30,'Ø35.20 H7 ▼4.0\nDISH POCKET'),
+    DD(cx,cy,20,-140,26,'Ø20.0 THRU\nTRANSILLUM. + TC ACCESS'),
+    NT(pcd(cx,cy,31,120)[0], pcd(cx,cy,31,120)[1], 130, 22,
+      '3 × BAYONET LUG 8.0 × 3.0 × 2.0\nEQUISPACED 120° ±0.5'),
+    NT(pcd(cx,cy,26,300)[0], pcd(cx,cy,26,300)[1], -70, 20, 'M3×0.5 ▼5\n3 PLACES'));
+
+  const side = { label:'SECTION A–A', w:60, h:10, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,60,10,{cls:'sect'}),
+    R(12.4,6,35.2,4,{void:1}), R(20,0,20,10,{void:1}));
+  side.dims.push(DV(0,10,60,9,'10.0'), DV(6,10,0,-10,'4.0'),
+    DH(12.4,47.6,10,9,'Ø35.20 H7'));
+
+  SHEETS.push({ pn:'RWT-108', name:'Dish holder insert, 3-lug bayonet', qty:1,
+    mat:'6061-T6 (MAT-1)', stock:'65 dia × 12 round',
+    finish:'Mill finish; top face matt black', tolClass:'3.2, pocket H7',
+    sta:'S5 · sample plane', step:5,
+    views:{top, side},
+    notes:[
+      'The Ø35.20 H7 pocket must locate a 35 mm culture dish repeatably with no rock and no force. This is the single most repeatability-critical fit in the build.',
+      'THE DISH SEATING SURFACE IS THE SAMPLE PLANE. On assembly it is shimmed to Z = 100.0 ±0.3 from Datum A and must coincide with the optical axis (QC-DIM-04).',
+      'Ø20 centre through-hole gives transillumination and thermocouple access to the underside of the dish.',
+      'Bayonet lugs equispaced 120° ±0.5; the part locks into RWT-113 with a 40° rotation.' ]});
+})();
+
+/* ---------- RWT-109 Rail corner bracket ---------- */
+(() => {
+  const top = { label:'TOP', w:40, h:40, shapes:[], dims:[] };
+  top.shapes.push(R(0,0,40,40,{fill:1}),
+    C(10,10,6.6), C(30,10,6.6), C(10,30,5.5), C(30,30,5.5), C(20,20,4));
+  top.dims.push(DH(0,40,0,-12,'40.0'), DV(0,40,0,-12,'40.0'),
+    DH(0,10,40,9,'10.0'), DH(0,30,40,19,'30.0'),
+    DV(0,10,40,9,'10.0'), DV(0,30,40,19,'30.0'),
+    DD(10,10,6.6,215,20,'Ø6.6 THRU, 2 PLACES\nM6 TO BREADBOARD'),
+    DD(10,30,5.5,160,22,'Ø5.5 THRU, 2 PLACES\nM5 TO T-SLOT'),
+    DD(20,20,4,-45,20,'Ø4.00 H7 THRU\nSQUARING DOWEL'));
+
+  const side = { label:'RIGHT SIDE', w:40, h:6, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,40,6,{fill:1}));
+  side.dims.push(DV(0,6,40,9,'6.0'));
+
+  SHEETS.push({ pn:'RWT-109', name:'Rail corner bracket', qty:4,
+    mat:'6061-T6 (MAT-1)', stock:'45 × 45 × 8 plate', finish:'Mill finish, deburred',
+    tolClass:'3.2', sta:'Enclosure', step:2,
+    views:{top, side},
+    notes:[
+      'ASSEMBLY: fit the Ø4.00 H7 dowel BEFORE torquing the M6 bolts. The dowel is what makes the enclosure frame square, not the bolts.',
+      'Bond path: scrape the anodise under the earth lug when bonding the frame — anodising is an insulator and a T-slot joint is not a reliable electrical path.',
+      '4 required, one per board corner.' ]});
+})();
+
+/* ---------- RWT-110 Iris / shutter / ND stack plate ---------- */
+(() => {
+  const PB = 30;                        // pedestal height below the plate
+  const front = { label:'FRONT (looking along beam)', w:80, h:90+PB, shapes:[], dims:[] };
+  front.shapes.push(R(0,PB,80,90,{fill:1}), R(30,0,20,PB,{fill:1}));
+  front.shapes.push(C(40,PB+45,50), CM(40,PB+45,32));
+  for (const a of [0,60,120,180,240,300]) {
+    const [x,y] = pcd(40,PB+45,33,a);
+    front.shapes.push(C(x,y,3.3), CM(x,y,5));
+  }
+  front.shapes.push(C(40,15,12.7,{cls:'hid'}),
+    C(20,PB+4,4), C(60,PB+4,4), CLV(40,PB-4,PB+95), CLH(PB+45,-5,85));
+  front.dims.push(DH(0,80,PB,-14,'80.0'), DV(PB,PB+90,0,-14,'90.0'),
+    DV(0,PB,0,-26,'30.0'), DH(30,50,0,-14,'20.0'),
+    DD(40,PB+45,50,140,26,'Ø50.0 H8 THRU\nIRIS SEAT'),
+    NT(pcd(40,PB+45,33,60)[0], pcd(40,PB+45,33,60)[1], 70, 24,
+      'M4×0.7 ▼8 ON Ø66.0 PCD\n6 PLACES EQUISPACED 60°'),
+    DD(20,PB+4,4,215,18,'Ø4.00 H7, 2 PLACES'),
+    NT(40,15,-25,26,'Ø12.70 H7 ▼26 POST BORE\nIN PEDESTAL BOSS'));
+
+  const side = { label:'RIGHT SIDE', w:20, h:90+PB, shapes:[], dims:[] };
+  side.shapes.push(R(6,PB,8,90,{fill:1}), R(0,0,20,PB,{fill:1}),
+    LN(3.65,0,3.65,PB,{cls:'hid'}), LN(16.35,0,16.35,PB,{cls:'hid'}));
+  side.dims.push(DH(6,14,PB+90,9,'8.0'), DH(0,20,0,-10,'20.0'),
+    DV(0,PB,20,9,'30.0'));
+
+  const top = { label:'TOP', w:20, h:80, shapes:[], dims:[] };
+  top.shapes.push(R(6,0,8,80,{fill:1}), R(0,30,20,20,{cls:'hid'}));
+  top.dims.push(DV(0,80,0,-11,'80.0'), DV(30,50,20,9,'20.0'));
+
+  SHEETS.push({ pn:'RWT-110', name:'Iris / shutter / ND stack plate', qty:1,
+    mat:'6061-T6 (MAT-2)', stock:'100 × 90 × 12 plate + boss',
+    finish:'Matt black anodise Type II cl.2, both faces',
+    tolClass:'3.2, bore H8', sta:'S2 · X 150', step:4,
+    views:{front, side, top},
+    notes:[
+      'THE PLATE IS NORMAL TO THE BEAM. Its 8.0 dimension runs along X (the optical axis); the 80 × 90 face stands up across the beam.',
+      'Axial element spacing (iris at 0, shutter at +25, ND at +50) is achieved with SPACER STANDOFFS off the downstream face, not by features in the plate.',
+      'All three apertures must end up coaxial to the beam centreline within 0.2 TIR after assembly (QC-DIM-03). Check with an alignment laser at minimum iris aperture.',
+      'The pedestal boss is 20 × 20 so it can carry the Ø12.70 H7 post bore; an 8 mm plate edge cannot.',
+      'Matt black anodise both faces — this part is in direct line of sight of the beam.' ]});
+})();
+
+/* ---------- RWT-111 Fresnel flip cell ---------- */
+(() => {
+  const cx=44, cy=44;
+  const front = { label:'FRONT', w:88, h:100, shapes:[], dims:[] };
+  front.shapes.push(C(cx,cy,88,{fill:1}), C(cx,cy,76,{cls:'hid'}), C(cx,cy,68));
+  for (const a of [0,120,240]) {
+    const [x0,y0] = pcd(cx,cy,44,a), [x1,y1] = pcd(cx,cy,47,a);
+    const nx = -Math.sin(rad(a))*4, ny = Math.cos(rad(a))*4;
+    front.shapes.push(PG([[x0+nx,y0+ny],[x1+nx,y1+ny],[x1-nx,y1-ny],[x0-nx,y0-ny]],{fill:1}));
+  }
+  front.shapes.push(R(cx-5,88,10,10,{fill:1}), C(cx,93,6),
+    CLV(cx,-4,100), CLH(cy,-4,92), CM(cx,cy,48));
+  front.dims.push(DD(cx,cy,88,115,26,'Ø88.0'),
+    DD(cx,cy,76,-35,30,'Ø76.0 H8 ▼4.0\nLENS SEAT — TO LENS OD'),
+    DD(cx,cy,68,-135,28,'Ø68.0 THRU\nCLEAR APERTURE'),
+    NT(cx,93,25,20,'Ø6.00 H7 PIVOT BORE'),
+    NT(pcd(cx,cy,46,120)[0], pcd(cx,cy,46,120)[1], 140, 20,
+      '3 × BAYONET LUG\nEQUISPACED 120°'));
+
+  const side = { label:'SECTION A–A', w:88, h:16, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,88,16,{cls:'sect'}),
+    R(6,0,76,16,{void:1}), R(10,0,68,16,{void:1}));
+  side.shapes.push(R(6,12,76,4,{void:1}), R(10,0,68,16,{void:1}));
+  side.dims.push(DV(0,16,88,9,'16.0'), DV(12,16,0,-10,'4.0'),
+    NT(44,14,90,14,'M84×1.0 RETAINER THREAD\nFOR RWT-111-R'),
+    NT(8,6,200,18,'4.0 WIDE SUPPORT SHOULDER'));
+
+  SHEETS.push({ pn:'RWT-111', name:'Fresnel flip cell, Ø68 clear aperture', qty:1,
+    mat:'6061-T6 (MAT-2)', stock:'95 dia × 20 round',
+    finish:'Black anodise Type II cl.2, matt', tolClass:'3.2, seat H8',
+    sta:'S3 · X 300', step:9,
+    views:{front, side},
+    notes:[
+      'SEAT DIAMETER SUITS THE LENS OD (76.0), NOT the clear aperture. The Ø68 bore is the optical clear aperture and forms the 4.0 wide shoulder the lens rests on. Machining the seat to Ø68 would leave nowhere for the lens to sit.',
+      'This cell is the ARM SELECTOR. Fresnel IN = broad-field dose-matched control arm; Fresnel OUT = focused measurement arm.',
+      'The pivot allows the lens to swing FULLY clear of the beam — minimum 40 mm clearance to the centreline in the OUT position. Provide a detent or hard stop at both ends.',
+      'Flip repeatability must be ≤ 0.5 mm at the lens centre over 10 cycles (QC-DIM-08c).',
+      'ASSEMBLY: grooved face of the Fresnel toward the source. Retainer hand tight plus 1/8 turn — NEVER torque against the lens.' ]});
+})();
+
+/* ---------- RWT-111-R Fresnel retainer ring ---------- */
+(() => {
+  const cx=44, cy=44;
+  const front = { label:'FRONT', w:88, h:88, shapes:[], dims:[] };
+  front.shapes.push(C(cx,cy,88,{fill:1}), C(cx,cy,68));
+  for (const a of [0,90,180,270]) {
+    const [x,y] = pcd(cx,cy,40,a);
+    front.shapes.push(C(x,y,3));
+  }
+  front.shapes.push(CLV(cx,-4,92), CLH(cy,-4,92), CM(cx,cy,38));
+  front.dims.push(DD(cx,cy,88,120,24,'Ø88.0 · M84×1.0'),
+    DD(cx,cy,68,-40,26,'Ø68.0 THRU'),
+    NT(pcd(cx,cy,40,90)[0], pcd(cx,cy,40,90)[1], 70, 18,
+      '4 × Ø3.0 SPANNER HOLE\nON Ø80.0 PCD'));
+
+  const side = { label:'RIGHT SIDE', w:88, h:3, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,88,3,{fill:1}));
+  side.dims.push(DV(0,3,88,9,'3.0'));
+
+  SHEETS.push({ pn:'RWT-111-R', name:'Fresnel cell retainer ring (F-14)', qty:1,
+    mat:'6061-T6 (MAT-2)', stock:'95 dia × 6 round',
+    finish:'Black anodise Type II cl.2, matt', tolClass:'3.2, thread M84×1.0',
+    sta:'S3', step:9,
+    views:{front, side},
+    notes:[
+      'Threads into RWT-111. Carried on the fastener schedule as F-14.',
+      'HAND TIGHT PLUS 1/8 TURN ONLY. Never apply a torque wrench — the load path runs through the Fresnel lens.',
+      'The 4 spanner holes are for a pin wrench; do not grip the ring in a chuck or vice.' ]});
+})();
+
+/* ---------- RWT-112 Aspheric condenser cell ---------- */
+(() => {
+  const cx=12.5, cy=12.5;
+  const front = { label:'FRONT', w:25, h:25, shapes:[], dims:[] };
+  front.shapes.push(C(cx,cy,25,{fill:1}), C(cx,cy,12,{cls:'hid'}), C(cx,cy,9));
+  front.shapes.push(R(cx+9,cy-1.5,4,3,{fill:1}),
+    CLV(cx,-3,28), CLH(cy,-3,28), CM(cx,cy,14));
+  front.dims.push(DD(cx,cy,25,120,20,'Ø25.0'),
+    DD(cx,cy,12,-35,22,'Ø12.00 H8 ▼5.0\nLENS SEAT'),
+    DD(cx,cy,9,-140,20,'Ø9.0 CLEAR APERTURE'),
+    NT(cx+11,cy,10,16,'4.0 × 3.0 SLIDE KEY'));
+
+  const side = { label:'SECTION A–A', w:25, h:20, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,25,20,{cls:'sect'}));
+  side.shapes.push(R(6.5,15,12,5,{void:1}));
+  side.shapes.push(PG([[8,8],[17,8],[20.5,14],[4.5,14]],{void:1}));
+  side.shapes.push(R(8,0,9,8,{void:1}));
+  side.shapes.push(R(0,4,25,12.7,{cls:'hid'}));
+  side.dims.push(DV(0,20,25,9,'20.0'), DV(15,20,0,-9,'5.0'),
+    NT(12.5,11,60,18,'45° NA RELIEF\nMUST NOT VIGNETTE NA 0.60'),
+    NT(12.5,17.5,150,18,'M14×0.5 RETAINER THREAD'),
+    NT(2,10,200,16,'Ø12.70 H7 CROSS BORE\nFOR POST — VERTICAL ON ASSY'));
+
+  SHEETS.push({ pn:'RWT-112', name:'Aspheric condenser cell, Ø12 seat', qty:1,
+    mat:'6061-T6 (MAT-2)', stock:'30 dia × 25 round',
+    finish:'Black anodise Type II cl.2, matt', tolClass:'3.2, seat H8',
+    sta:'S4 · X 404', step:12,
+    views:{front, side},
+    notes:[
+      'THE 45° FRONT RELIEF IS FUNCTIONAL, NOT COSMETIC. The lens works at NA 0.60 with only ~5.3 mm of working distance; a square-cornered front bore will shadow the converging cone and the focused arm will never reach spec.',
+      'Working distance drives the station position. If the delivered lens WD differs from 5.3 mm, station S4 moves — the sample plane at X 410 never moves. Record the as-built X in QC-DIM-10b.',
+      'The post cross-bore is machined along the cell axis-normal so that it ends up VERTICAL when the cell is rotated into its assembly orientation.',
+      'ASSEMBLY: convex face of the lens toward the source. Retainer hand tight only.' ]});
+})();
+
+/* ---------- RWT-112-R Condenser retainer ring ---------- */
+(() => {
+  const cx=8, cy=8;
+  const front = { label:'FRONT', w:16, h:16, shapes:[], dims:[] };
+  front.shapes.push(C(cx,cy,16,{fill:1}), C(cx,cy,9));
+  for (const a of [0,180]) { const [x,y]=pcd(cx,cy,6,a); front.shapes.push(C(x,y,1.6)); }
+  front.shapes.push(CLV(cx,-2,18), CLH(cy,-2,18), CM(cx,cy,7));
+  front.dims.push(DD(cx,cy,16,120,16,'Ø16.0 · M14×0.5'),
+    DD(cx,cy,9,-40,16,'Ø9.0 THRU'),
+    NT(pcd(cx,cy,6,0)[0], pcd(cx,cy,6,0)[1], -60, 14, '2 × Ø1.6 SPANNER'));
+
+  const side = { label:'RIGHT SIDE', w:16, h:2.5, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,16,2.5,{fill:1}));
+  side.dims.push(DV(0,2.5,16,7,'2.5'));
+
+  SHEETS.push({ pn:'RWT-112-R', name:'Condenser cell retainer ring (F-15)', qty:1,
+    mat:'6061-T6 (MAT-2)', stock:'20 dia × 5 round',
+    finish:'Black anodise Type II cl.2, matt', tolClass:'3.2, thread M14×0.5',
+    sta:'S4', step:12,
+    views:{front, side},
+    notes:[
+      'Threads into RWT-112. Carried on the fastener schedule as F-15.',
+      'HAND TIGHT ONLY. The load path runs through a moulded glass asphere.',
+      'Must not protrude past the cell front face or it will vignette the NA 0.60 cone.' ]});
+})();
+
+/* ---------- RWT-113 Stage adapter plate ---------- */
+(() => {
+  const top = { label:'TOP', w:80, h:80, shapes:[], dims:[] };
+  top.shapes.push(R(0,0,80,80,{fill:1}));
+  top.shapes.push(C(40,40,60.4,{cls:'hid'}));
+  for (const [x,y] of [[15,15],[65,15],[15,65],[65,65]]) top.shapes.push(C(x,y,6.6));
+  for (const [x,y] of [[25,25],[55,25],[25,55],[55,55]])
+    top.shapes.push(C(x,y,3.3), CM(x,y,5));
+  for (const a of [0,120,240]) {
+    const [x0,y0]=pcd(40,40,30,a), [x1,y1]=pcd(40,40,32.4,a);
+    const nx=-Math.sin(rad(a))*4.2, ny=Math.cos(rad(a))*4.2;
+    top.shapes.push(PG([[x0+nx,y0+ny],[x1+nx,y1+ny],[x1-nx,y1-ny],[x0-nx,y0-ny]],{cls:'hid'}));
+  }
+  top.shapes.push(C(40,12,4), C(40,68,4), CLV(40,-4,84), CLH(40,-4,84));
+  top.dims.push(DH(0,80,0,-13,'80.0'), DV(0,80,0,-13,'80.0'),
+    DH(15,65,80,9,'50.0'), DV(15,65,80,9,'50.0'),
+    DH(25,55,0,-23,'30.0'),
+    DD(15,15,6.6,215,20,'Ø6.6 THRU, 4 PLACES\nM6 TO BOARD GRID'),
+    DD(25,55,3.3,150,22,'M4×0.7 ▼8, 4 PLACES\nTO XY STAGE'),
+    DD(40,40,60.4,-55,24,'Ø60.4 ▼3.2\n+ 3 LUG SLOTS\nBAYONET — RWT-108'),
+    DD(40,12,4,-90,18,'Ø4.00 H7, 2 PLACES'));
+
+  const side = { label:'RIGHT SIDE', w:80, h:8, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,80,8,{fill:1}), R(9.8,4.8,60.4,3.2,{cls:'hid'}));
+  side.dims.push(DV(0,8,80,9,'8.0'), DV(4.8,8,0,-9,'3.2'));
+
+  SHEETS.push({ pn:'RWT-113', name:'Stage adapter plate', qty:1,
+    mat:'6061-T6 (MAT-1)', stock:'90 × 90 × 10 plate', finish:'Mill finish, deburred',
+    tolClass:'3.2', sta:'S5 · X 410', step:5,
+    views:{top, side},
+    notes:[
+      'The bayonet socket must be concentric with the XY stage travel centre within 0.2. Everything the sample does repeatably depends on this.',
+      'The M4 pattern is nominal for a typical 13 mm-travel XY stage. VERIFY against the stage actually purchased before machining — adapt this pattern, not the board pattern.',
+      'ASSEMBLY: check stage thread depth before torquing F-06 M4×12. Bottoming the screws damages the stage bearing preload.',
+      'RWT-108 locks into the socket with a 40° rotation.' ]});
+})();
+
+/* ---------- RWT-115 Interlock switch bracket ---------- */
+(() => {
+  const top = { label:'TOP', w:35, h:20, shapes:[], dims:[] };
+  top.shapes.push(R(0,0,35,20,{fill:1}), C(8,10,3.4), C(18,10,3.4), C(29,10,5.5),
+    CLH(10,-4,39));
+  top.dims.push(DH(0,35,0,-11,'35.0'), DV(0,20,0,-11,'20.0'),
+    DH(0,8,20,9,'8.0'), DH(0,18,20,19,'18.0'), DH(0,29,20,29,'29.0'),
+    DV(0,10,35,9,'10.0'),
+    DD(8,10,3.4,215,18,'Ø3.4 THRU, 2 PLACES\nM3 TO SWITCH'),
+    DD(29,10,5.5,-45,18,'Ø5.5 THRU\nM5 TO T-SLOT'));
+
+  const side = { label:'RIGHT SIDE', w:35, h:5, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,35,5,{fill:1}));
+  side.dims.push(DV(0,5,35,9,'5.0'));
+
+  SHEETS.push({ pn:'RWT-115', name:'Interlock switch bracket', qty:2,
+    mat:'6061-T6 (MAT-1)', stock:'40 × 25 × 6 bar', finish:'Mill finish, deburred',
+    tolClass:'3.2', sta:'Enclosure', step:11,
+    views:{top, side},
+    notes:[
+      'Carries a normally-closed door switch (IL2 / IL3) in the series interlock chain. The switch must be actuated by the door at 2.0 ±0.5 mm of travel — set this with the slotted M5 mount.',
+      'The chain is all NC and series-wired, so a broken wire, a pulled connector or a failed switch all open it. That is the safe state. Never substitute NO devices or wire around the chain.',
+      '2 required: front door and −Y access.' ]});
+})();
+
+/* ---------- RWT-117 Dump support post block ---------- */
+(() => {
+  const top = { label:'TOP', w:50, h:50, shapes:[], dims:[] };
+  top.shapes.push(R(0,0,50,50,{fill:1}), C(25,25,25), CM(25,25,17));
+  for (const [x,y] of [[10,10],[40,10],[10,40],[40,40]]) top.shapes.push(C(x,y,6.6));
+  top.shapes.push(C(25,8,4), C(25,42,4), CLV(25,-4,54), CLH(25,-4,54));
+  top.dims.push(DH(0,50,0,-12,'50.0'), DV(0,50,0,-12,'50.0'),
+    DH(10,40,50,9,'30.0'), DV(10,40,50,9,'30.0'),
+    DD(25,25,25,-50,26,'Ø25.00 H7 ▼40\nPEDESTAL POST BORE'),
+    DD(10,10,6.6,215,20,'Ø6.6 THRU, 4 PLACES'),
+    DD(25,8,4,-90,18,'Ø4.00 H7, 2 PLACES'));
+
+  const front = { label:'SECTION A–A', w:50, h:50, shapes:[], dims:[] };
+  front.shapes.push(R(0,0,50,50,{cls:'sect'}), R(12.5,10,25,40,{void:1}));
+  front.shapes.push(LN(0,30,50,30,{cls:'hid'}));
+  front.dims.push(DV(0,50,0,-12,'50.0'), DV(10,50,50,9,'40.0'),
+    NT(25,30,0,22,'M8 CLAMP\nCROSS-DRILLED\nF-13'),
+    NT(25,5,230,16,'10.0 SOLID\nBELOW BORE'));
+
+  SHEETS.push({ pn:'RWT-117', name:'Dump support post block', qty:1,
+    mat:'6061-T6 (MAT-1)', stock:'60 × 60 × 55 block', finish:'Mill finish, deburred',
+    tolClass:'3.2, bore H7', sta:'S6 · X 480', step:10,
+    views:{top, front},
+    notes:[
+      'Raises the beam dump aperture to the centreline height Z = 100 ±0.5.',
+      'The M8 clamp must hold the 2.5 kg dump without droop over time. Check again after the first thermal cycle.',
+      'The 2 × Ø4.00 H7 dowels locate RWT-107 and carry its shear load so the M6 bolts see tension only.' ]});
+})();
+
+/* ---------- RWT-118 Thermocouple mast ---------- */
+(() => {
+  const front = { label:'FRONT', w:30, h:110, shapes:[], dims:[] };
+  front.shapes.push(R(0,0,30,6,{fill:1}), R(9,0,12,110,{fill:1}));
+  for (const z of [70,82,94,106]) front.shapes.push(C(15,z,1.6), CM(15,z,4));
+  front.shapes.push(C(15,3,6.6,{cls:'hid'}), CLV(15,-4,114));
+  front.dims.push(DH(0,30,0,-12,'30.0'), DV(0,110,0,-12,'110.0'),
+    DH(9,21,110,9,'12.0'), DV(0,70,30,9,'70.0'), DV(0,106,30,19,'106.0'),
+    DV(70,82,30,29,'12.0 PITCH'),
+    DD(15,94,1.6,35,22,'Ø1.6 THRU, 4 PLACES\nK-TYPE TC SHEATH'),
+    NT(15,3,200,22,'Ø6.6 THRU IN FOOT\nM6 TO BOARD GRID'));
+
+  const side = { label:'RIGHT SIDE', w:30, h:110, shapes:[], dims:[] };
+  side.shapes.push(R(0,0,30,6,{fill:1}), R(0,0,6,110,{fill:1}));
+  side.dims.push(DH(0,6,110,9,'6.0'), DH(0,30,0,-12,'30.0'), DV(0,6,30,9,'6.0'));
+
+  SHEETS.push({ pn:'RWT-118', name:'Thermocouple mast', qty:1,
+    mat:'6061-T6 (MAT-1)', stock:'120 × 35 × 10 plate + bar',
+    finish:'Mill finish, deburred', tolClass:'3.2', sta:'S5', step:11,
+    views:{front, side},
+    notes:[
+      'Positions the four K-type thermocouples for the heat panel uniformity map (QC-THM-01). A corner-localised deviation in that map identifies a failed emitter quadrant.',
+      'The mast must clear the beam centreline by at least 15 mm in the installed position.',
+      'Integral foot bolts straight to the breadboard M6 grid — no separate bracket required.' ]});
+})();
+
+/* =====================================================================
+   DRAFTING ENGINE
+   ===================================================================== */
+const SH = { w:420, h:297 };
+const FRAME = { x:10, y:10, w:400, h:277 };
+const DRAW  = { x:14, y:14, w:234, h:269 };      // view area
+const COL   = { x:252, w:156 };                  // right-hand column
+
+/* Third-angle zones inside DRAW: TOP above FRONT, RIGHT SIDE right of FRONT. */
+const ZONES = {
+  top:    { x:DRAW.x+4,   y:DRAW.y+6,   w:112, h:124 },
+  detail: { x:DRAW.x+122, y:DRAW.y+6,   w:108, h:124 },
+  front:  { x:DRAW.x+4,   y:DRAW.y+140, w:112, h:124 },
+  side:   { x:DRAW.x+122, y:DRAW.y+140, w:108, h:124 },
+};
+/* Preferred scale series only — a shop drawing should never carry an odd
+   computed ratio like 1:1.33. */
+const SCALES = [20,10,5,2,1,0.5,0.4,0.2,0.1,0.05,0.02,0.01];
+/* Paper-space reserve for leader tails and dimension text, which do not
+   scale with the part. */
+const RESERVE_W = 34, RESERVE_H = 22;
+
+/* Third-angle alignment: the right-side view must sit beside the base view and
+   the top view above it. Parts drawn as a plan plus an edge view have no
+   separate front, so the plan takes the base position to keep the pair
+   aligned rather than leaving them diagonally opposite. */
+function assignZones(views) {
+  if (views.front) {
+    return { front:ZONES.front, top:ZONES.top, side:ZONES.side, detail:ZONES.detail };
+  }
+  return { top:ZONES.front, side:ZONES.side, detail:ZONES.detail, front:ZONES.top };
+}
+
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const n2 = v => (Math.round(v*100)/100);
+
+/* Drawn extent in part units: the outline plus anything that reaches outside
+   it (centre lines, dimension lines). Leader text is handled by RESERVE. */
+function viewExtent(view) {
+  let x0 = 0, y0 = 0, x1 = view.w, y1 = view.h;
+  const grow = (x, y) => {
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (y < y0) y0 = y; if (y > y1) y1 = y;
+  };
+  for (const s of view.shapes) {
+    if (s.k === 'l') { grow(s.x1, s.y1); grow(s.x2, s.y2); }
+    else if (s.k === 'cm') { grow(s.x - s.r, s.y - s.r); grow(s.x + s.r, s.y + s.r); }
+    else if (s.k === 'c') { grow(s.x - s.d/2, s.y - s.d/2); grow(s.x + s.d/2, s.y + s.d/2); }
+    else if (s.k === 'r') { grow(s.x, s.y); grow(s.x + s.w, s.y + s.h); }
+    else if (s.k === 'p') { for (const p of s.pts) grow(p[0], p[1]); }
+  }
+  for (const d of view.dims) {
+    if (d.k === 'h') { grow(d.x1, d.y + d.off); grow(d.x2, d.y + d.off); }
+    else if (d.k === 'v') { grow(d.x + d.off, d.y1); grow(d.x + d.off, d.y2); }
+  }
+  return { x0, y0, w: x1 - x0, h: y1 - y0 };
+}
+
+function fitScale(view, zone) {
+  const e = viewExtent(view);
+  const availW = Math.max(20, zone.w - RESERVE_W);
+  const availH = Math.max(20, zone.h - RESERVE_H);
+  for (const s of SCALES) if (e.w*s <= availW && e.h*s <= availH) return s;
+  return SCALES[SCALES.length - 1];
+}
+
+/* All views on a sheet share one scale, as they must. Detail/enlarged views
+   opt out with forceScale. */
+function sheetScale(views, zones) {
+  let s = Infinity;
+  for (const k of ['top','front','side']) {
+    const v = views[k];
+    if (!v || v.forceScale) continue;
+    s = Math.min(s, fitScale(v, zones[k]));
+  }
+  return Number.isFinite(s) ? s : 1;
+}
+
+const scaleText = s => s >= 1 ? `${n2(s)}:1` : `1:${n2(1/s)}`;
+
+/* ---------- svg primitives (paper mm) ---------- */
+function arrow(x, y, ang) {
+  const a = rad(ang), L = 2.6, W = 0.85;
+  const p1 = [x, y];
+  const p2 = [x + L*Math.cos(a) + W*Math.sin(a), y + L*Math.sin(a) - W*Math.cos(a)];
+  const p3 = [x + L*Math.cos(a) - W*Math.sin(a), y + L*Math.sin(a) + W*Math.cos(a)];
+  return `<path class="arw" d="M${n2(p1[0])},${n2(p1[1])} L${n2(p2[0])},${n2(p2[1])} L${n2(p3[0])},${n2(p3[1])} Z"/>`;
+}
+function textBlock(x, y, str, cls, anchor='start', lh=3.4) {
+  const lines = String(str).split('\n');
+  return lines.map((ln,i) =>
+    `<text class="${cls}" x="${n2(x)}" y="${n2(y + i*lh)}" text-anchor="${anchor}">${esc(ln)}</text>`
+  ).join('');
+}
+
+/* ---------- render one view ---------- */
+function renderView(view, zone, name, shScale) {
+  if (!view) return '';
+  const s = view.forceScale || shScale;
+  // centre the DRAWN EXTENT (outline + dim lines) in the zone, not the raw
+  // outline, so heavily dimensioned views stay inside their box
+  const e = viewExtent(view);
+  const ox = zone.x + (zone.w - e.w*s)/2 - e.x0*s;
+  const oy = zone.y + (zone.h - e.h*s)/2 + (e.y0 + e.h - view.h)*s;
+  const X = px => ox + px*s;
+  const Y = py => oy + (view.h - py)*s;     // flip y
+
+  /* Leader text may spill into the gap between columns but never off the
+     sheet or into the notes column. */
+  const isRight = zone.x > DRAW.x + 100;
+  const bound = {
+    lo: isRight ? zone.x - 4 : DRAW.x + 1,
+    hi: isRight ? DRAW.x + DRAW.w - 1 : zone.x + zone.w + 4,
+  };
+
+  let o = `<g class="view" data-v="${name}">`;
+
+  for (const sp of view.shapes) {
+    const cls = sp.void ? 'void' : (sp.cls || (sp.fill ? 'vis fillmat' : 'vis'));
+    if (sp.k === 'r') {
+      o += `<rect class="${cls}" x="${n2(X(sp.x))}" y="${n2(Y(sp.y+sp.h))}" `
+         + `width="${n2(sp.w*s)}" height="${n2(sp.h*s)}"/>`;
+    } else if (sp.k === 'c') {
+      o += `<circle class="${cls}" cx="${n2(X(sp.x))}" cy="${n2(Y(sp.y))}" r="${n2(sp.d*s/2)}"/>`;
+    } else if (sp.k === 'p') {
+      o += `<polygon class="${cls}" points="${sp.pts.map(p=>`${n2(X(p[0]))},${n2(Y(p[1]))}`).join(' ')}"/>`;
+    } else if (sp.k === 'l') {
+      o += `<line class="${sp.cls||'vis'}" x1="${n2(X(sp.x1))}" y1="${n2(Y(sp.y1))}" `
+         + `x2="${n2(X(sp.x2))}" y2="${n2(Y(sp.y2))}"/>`;
+    } else if (sp.k === 'cm') {
+      const r = sp.r*s;
+      o += `<line class="ctr" x1="${n2(X(sp.x)-r)}" y1="${n2(Y(sp.y))}" x2="${n2(X(sp.x)+r)}" y2="${n2(Y(sp.y))}"/>`
+         + `<line class="ctr" x1="${n2(X(sp.x))}" y1="${n2(Y(sp.y)-r)}" x2="${n2(X(sp.x))}" y2="${n2(Y(sp.y)+r)}"/>`;
+    } else if (sp.k === 'slot') {
+      const w = sp.d*s, L = sp.len*s, cx = X(sp.x), yTop = Y(sp.y+sp.len);
+      o += `<rect class="${cls}" x="${n2(cx-w/2)}" y="${n2(yTop)}" width="${n2(w)}" `
+         + `height="${n2(L)}" rx="${n2(w/2)}"/>`;
+    }
+  }
+
+  for (const d of view.dims) {
+    if (d.k === 'h') {
+      const y = Y(d.y) - d.off*s, x1 = X(d.x1), x2 = X(d.x2);
+      o += `<line class="dim" x1="${n2(x1)}" y1="${n2(Y(d.y))}" x2="${n2(x1)}" y2="${n2(y + Math.sign(-d.off)*1.5)}"/>`
+         + `<line class="dim" x1="${n2(x2)}" y1="${n2(Y(d.y))}" x2="${n2(x2)}" y2="${n2(y + Math.sign(-d.off)*1.5)}"/>`
+         + `<line class="dim" x1="${n2(x1)}" y1="${n2(y)}" x2="${n2(x2)}" y2="${n2(y)}"/>`
+         + arrow(x1, y, 0) + arrow(x2, y, 180)
+         + textBlock((x1+x2)/2, y - 1.4, d.t, 'dimtxt', 'middle');
+    } else if (d.k === 'v') {
+      const x = X(d.x) + d.off*s, y1 = Y(d.y1), y2 = Y(d.y2);
+      o += `<line class="dim" x1="${n2(X(d.x))}" y1="${n2(y1)}" x2="${n2(x + Math.sign(-d.off)*1.5)}" y2="${n2(y1)}"/>`
+         + `<line class="dim" x1="${n2(X(d.x))}" y1="${n2(y2)}" x2="${n2(x + Math.sign(-d.off)*1.5)}" y2="${n2(y2)}"/>`
+         + `<line class="dim" x1="${n2(x)}" y1="${n2(y1)}" x2="${n2(x)}" y2="${n2(y2)}"/>`
+         + arrow(x, y1, -90) + arrow(x, y2, 90)
+         + `<g transform="translate(${n2(x-1.4)},${n2((y1+y2)/2)}) rotate(-90)">`
+         + textBlock(0, 0, d.t, 'dimtxt', 'middle') + `</g>`;
+    } else if (d.k === 'd' || d.k === 'n') {
+      /* Try the specified direction and its mirror, and keep whichever leaves
+         the callout text inside the drawing column. Mirroring about the
+         vertical moves the leader to the opposite side of the same feature,
+         so it still points at the right thing. */
+      const r = (d.k === 'd' ? d.d*s/2 : 0);
+      const tw = Math.max(...String(d.t).split('\n').map(l => l.length)) * 1.5;
+      let best = null;
+      for (const ang of [d.a, 180 - d.a]) for (const ln of [d.len, d.len*0.5]) {
+        const a = rad(ang);
+        const ex = X(d.x) + (r + ln)*Math.cos(a);
+        const ey = Y(d.y) - (r + ln)*Math.sin(a);
+        const right = Math.cos(a) >= 0;
+        const tx = ex + (right ? 8 : -8);
+        const l = right ? tx : tx - tw, rt = right ? tx + tw : tx;
+        const over = Math.max(0, bound.lo - l) + Math.max(0, rt - bound.hi);
+        const c = { ang, a, ex, ey, right, tx, over,
+                    sx: X(d.x) + r*Math.cos(a), sy: Y(d.y) - r*Math.sin(a) };
+        if (!best || c.over < best.over) best = c;
+      }
+      o += `<line class="dim" x1="${n2(best.sx)}" y1="${n2(best.sy)}" x2="${n2(best.ex)}" y2="${n2(best.ey)}"/>`
+         + `<line class="dim" x1="${n2(best.ex)}" y1="${n2(best.ey)}" x2="${n2(best.tx)}" y2="${n2(best.ey)}"/>`
+         + arrow(best.sx, best.sy, best.ang + 180)
+         + textBlock(best.tx + (best.right ? 1 : -1), best.ey - 0.8, d.t, 'dimtxt',
+                     best.right ? 'start' : 'end');
+    }
+  }
+
+  o += `<text class="vlbl" x="${n2(zone.x + zone.w/2)}" y="${n2(zone.y + zone.h - 1)}" `
+     + `text-anchor="middle">${esc(view.label)}  —  SCALE ${scaleText(s)}</text>`;
+  o += `</g>`;
+  return o;
+}
+
+/* ---------- third-angle projection symbol ---------- */
+function projSymbol(x, y) {
+  return `<g class="tb" transform="translate(${x},${y})">
+    <circle class="vis" cx="5" cy="0" r="2.4" fill="none"/>
+    <circle class="vis" cx="5" cy="0" r="1.1" fill="none"/>
+    <path class="vis" d="M13,-4 L13,4 L20,2.4 L20,-2.4 Z" fill="none"/>
+    <line class="ctr" x1="0" y1="0" x2="22" y2="0"/></g>`;
+}
+
+/* ---------- one sheet ---------- */
+function renderSheet(part, i, total) {
+  let o = `<svg class="sheet" viewBox="0 0 ${SH.w} ${SH.h}" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="hatch${i}" width="2.6" height="2.6" patternTransform="rotate(45)"
+             patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="2.6" stroke="#8a93a0" stroke-width="0.28"/>
+    </pattern>
+    <style>
+      .vis{stroke:#12171d;stroke-width:0.5;fill:none}
+      .fillmat{fill:#eef1f5}
+      .void{fill:#fff;stroke:#12171d;stroke-width:0.5}
+      .sect{fill:url(#hatch${i});stroke:#12171d;stroke-width:0.5}
+      .hid{stroke:#5d6773;stroke-width:0.3;fill:none;stroke-dasharray:2.2 1.3}
+      .ctr{stroke:#b03a3a;stroke-width:0.22;fill:none;stroke-dasharray:6 1.5 1 1.5}
+      .dim{stroke:#1560a8;stroke-width:0.22;fill:none}
+      .arw{fill:#1560a8;stroke:none}
+      .dimtxt{fill:#1560a8;font:2.9px 'Segoe UI',Arial,sans-serif}
+      .vlbl{fill:#3c4652;font:3.2px 'Segoe UI',Arial,sans-serif;letter-spacing:.06em}
+      .frm{stroke:#12171d;stroke-width:0.7;fill:none}
+      .tb{stroke:#12171d;stroke-width:0.3;fill:none}
+      .tbk{fill:#6b7480;font:2.5px 'Segoe UI',Arial,sans-serif;letter-spacing:.08em}
+      .tbv{fill:#12171d;font:3.3px 'Segoe UI',Arial,sans-serif}
+      .tbb{fill:#12171d;font:5.2px 'Segoe UI',Arial,sans-serif;font-weight:700}
+      .nt{fill:#12171d;font:2.85px 'Segoe UI',Arial,sans-serif}
+      .nth{fill:#6b7480;font:2.6px 'Segoe UI',Arial,sans-serif;letter-spacing:.1em}
+      .warn{fill:#a8331a;font:2.85px 'Segoe UI',Arial,sans-serif}
+    </style>
+  </defs>
+  <rect x="0" y="0" width="${SH.w}" height="${SH.h}" fill="#ffffff"/>
+  <rect class="frm" x="${FRAME.x}" y="${FRAME.y}" width="${FRAME.w}" height="${FRAME.h}"/>
+  <line class="tb" x1="${COL.x-3}" y1="${FRAME.y}" x2="${COL.x-3}" y2="${FRAME.y+FRAME.h}"/>`;
+
+  const z = assignZones(part.views);
+  const ss = sheetScale(part.views, z);
+  o += renderView(part.views.top,    z.top,    'top',    ss);
+  o += renderView(part.views.front,  z.front,  'front',  ss);
+  o += renderView(part.views.side,   z.side,   'side',   ss);
+  o += renderView(part.views.detail, z.detail, 'detail', ss);
+
+  /* ---- notes block ---- */
+  let ny = FRAME.y + 8;
+  o += `<text class="nth" x="${COL.x}" y="${ny}">NOTES</text>`;
+  ny += 5;
+  const wrap = (s, n) => {
+    const words = s.split(' '); const out = []; let line = '';
+    for (const w of words) {
+      if ((line + ' ' + w).trim().length > n) { out.push(line.trim()); line = w; }
+      else line += ' ' + w;
+    }
+    if (line.trim()) out.push(line.trim());
+    return out;
+  };
+  part.notes.forEach((note, idx) => {
+    const isWarn = /CRITICAL|DO NOT|NEVER|MANDATORY|HANDED|SAFETY|NOT\b.*COSMETIC/.test(note);
+    const lines = wrap(note, 58);
+    o += `<text class="${isWarn?'warn':'nt'}" x="${COL.x}" y="${ny}">${idx+1}.</text>`;
+    lines.forEach((ln, k) => {
+      o += `<text class="${isWarn?'warn':'nt'}" x="${COL.x+5}" y="${ny + k*3.3}">${esc(ln)}</text>`;
+    });
+    ny += lines.length*3.3 + 2.4;
+  });
+
+  /* ---- tolerance / spec block ---- */
+  const tbTop = 196, rowH = 7.2;
+  o += `<rect class="tb" x="${COL.x}" y="${tbTop}" width="${COL.w}" height="${297-10-tbTop}"/>`;
+  const rows = [
+    ['MATERIAL', part.mat],
+    ['STOCK', part.stock],
+    ['FINISH', part.finish],
+    ['TOLERANCE', part.tolClass],
+    ['STATION', `${part.sta}   ·   BUILD STEP ${part.step}`],
+  ];
+  rows.forEach((r, k) => {
+    const y = tbTop + k*rowH;
+    o += `<line class="tb" x1="${COL.x}" y1="${y+rowH}" x2="${COL.x+COL.w}" y2="${y+rowH}"/>`
+       + `<text class="tbk" x="${COL.x+2}" y="${y+3.2}">${esc(r[0])}</text>`
+       + `<text class="tbv" x="${COL.x+2}" y="${y+6.6}">${esc(r[1])}</text>`;
+  });
+
+  /* ---- title block ---- */
+  const ty = tbTop + rows.length*rowH;
+  o += `<line class="tb" x1="${COL.x+96}" y1="${ty}" x2="${COL.x+96}" y2="${297-10}"/>`;
+  o += `<text class="tbb" x="${COL.x+2}" y="${ty+8}">${esc(part.pn)}</text>`;
+  o += textBlock(COL.x+2, ty+13.5, wrap(part.name, 40).join('\n'), 'tbv', 'start', 4);
+  o += `<text class="tbk" x="${COL.x+2}" y="${ty+26}">GENERAL TOL. PER FABRICATION_PACKAGE.md §3.1</text>`;
+  o += `<text class="tbk" x="${COL.x+2}" y="${ty+30}">DATUMS A=BOARD TOP · B=−X END · C=−Y SIDE</text>`;
+  o += `<text class="tbk" x="${COL.x+2}" y="${ty+34}">DIMENSIONS IN MILLIMETRES · REMOVE ALL BURRS</text>`;
+
+  const tv = [
+    ['QTY', String(part.qty)],
+    ['REV', 'B'],
+    ['DATE', '2026-09-13'],
+    ['SHEET', `${i+1} of ${total}`],
+  ];
+  tv.forEach((r, k) => {
+    const yy = ty + 4 + k*7;
+    o += `<text class="tbk" x="${COL.x+99}" y="${yy}">${esc(r[0])}</text>`
+       + `<text class="tbv" x="${COL.x+120}" y="${yy}">${esc(r[1])}</text>`;
+  });
+  o += `<text class="tbk" x="${COL.x+99}" y="${ty+34}">THIRD ANGLE</text>`;
+  o += projSymbol(COL.x+124, ty+32);
+
+  o += `<text class="tbk" x="${COL.x}" y="${FRAME.y-2.5}">RWT-OB-001 REV B · FOCUSED-SOLAR OPTICAL BENCH · DETAIL DRAWING</text>`;
+
+  /* A part with an unresolved design question is stamped, not quietly issued. */
+  if (part.hold) {
+    const cx = DRAW.x + DRAW.w/2;
+    o += `<g transform="rotate(-24 ${cx} 150)">
+      <rect x="${cx-92}" y="134" width="184" height="32" rx="2.5"
+            fill="#ffffff" fill-opacity="0.78" stroke="#a8331a" stroke-width="1.1"/>
+      <text x="${cx}" y="150" text-anchor="middle"
+            fill="#a8331a" font-family="'Segoe UI',Arial,sans-serif"
+            font-size="11.5" font-weight="700" letter-spacing="0.7">ON HOLD — DO NOT MACHINE</text>
+      <text x="${cx}" y="160" text-anchor="middle"
+            fill="#a8331a" font-family="'Segoe UI',Arial,sans-serif"
+            font-size="5">${esc(part.hold)}</text></g>`;
+  }
+  o += `</svg>`;
+  return o;
+}
+
+/* ---------- build page ---------- */
+const sheetsEl = document.getElementById('sheets');
+const indexEl  = document.getElementById('index');
+let curGroup = '';
+SHEETS.sort((a, b) => a.step - b.step || a.pn.localeCompare(b.pn));
+SHEETS.forEach((p, i) => {
+  const d = document.createElement('div');
+  d.className = 'sheetwrap';
+  d.id = 'sheet-' + p.pn;
+  d.innerHTML = renderSheet(p, i, SHEETS.length);
+  sheetsEl.appendChild(d);
+
+  const grp = `STEP ${p.step}`;
+  if (grp !== curGroup) {
+    curGroup = grp;
+    const g = document.createElement('div');
+    g.className = 'grp';
+    g.textContent = `Build step ${p.step}`;
+    indexEl.appendChild(g);
+  }
+  const a = document.createElement('a');
+  a.href = '#sheet-' + p.pn;
+  a.innerHTML = `<span class="pn">${p.pn}</span>${p.qty>1?` <span style="color:#8b97a6">×${p.qty}</span>`:''}
+    <span class="nm">${p.name}</span>`;
+  indexEl.appendChild(a);
+});
+</script>
+</body>
+</html>

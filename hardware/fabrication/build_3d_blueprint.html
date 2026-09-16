@@ -1,0 +1,1580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RWT-OB-001 Rev B — 3D Fabrication Blueprint</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #151b24;
+    --panel-2: #1b232e;
+    --line: #2b3644;
+    --ink: #dfe6ee;
+    --dim: #8b97a6;
+    --accent: #4db4ff;
+    --gold: #ffc24d;
+    --warn: #ff7a59;
+    --ok: #57d9a3;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font: 13px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  #app { display: grid; grid-template-columns: 312px 1fr 332px; height: 100%; }
+
+  .panel { background: var(--panel); overflow-y: auto; overflow-x: hidden; }
+  .panel.left { border-right: 1px solid var(--line); }
+  .panel.right { border-left: 1px solid var(--line); }
+  .panel::-webkit-scrollbar { width: 9px; }
+  .panel::-webkit-scrollbar-thumb { background: #2f3b4a; border-radius: 5px; }
+
+  .titleblock { padding: 12px 14px; border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #1c2530, #151b24); }
+  .titleblock h1 { margin: 0 0 2px; font-size: 15px; letter-spacing: .04em; }
+  .titleblock .sub { color: var(--dim); font-size: 11px; }
+  .tb-grid { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px;
+    margin-top: 9px; font-size: 11px; }
+  .tb-grid dt { color: var(--dim); }
+  .tb-grid dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+  .sec { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .sec h2 { margin: 0 0 9px; font-size: 10.5px; letter-spacing: .13em;
+    text-transform: uppercase; color: var(--dim); font-weight: 600; }
+
+  .row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .row label { flex: 1; font-size: 12px; }
+  .row .val { font-variant-numeric: tabular-nums; color: var(--accent);
+    font-size: 11px; min-width: 76px; text-align: right; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+
+  .btns { display: flex; flex-wrap: wrap; gap: 5px; }
+  button { background: var(--panel-2); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 5px; padding: 5px 9px;
+    font: inherit; font-size: 11.5px; cursor: pointer; }
+  button:hover { border-color: var(--accent); color: #fff; }
+  button.on { background: #1d3a52; border-color: var(--accent); color: #fff; }
+  button.wide { width: 100%; }
+
+  .chk { display: flex; align-items: center; gap: 7px; margin-bottom: 5px;
+    font-size: 12px; cursor: pointer; user-select: none; }
+  .chk input { accent-color: var(--accent); margin: 0; }
+
+  .stepper { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .stepper button { padding: 5px 0; font-size: 11px;
+    font-variant-numeric: tabular-nums; }
+  .stepinfo { margin-top: 10px; background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; }
+  .stepinfo .st { font-size: 10.5px; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
+  .stepinfo .sn { font-weight: 600; margin-bottom: 5px; }
+  .stepinfo p { margin: 0 0 6px; color: #c3ccd6; font-size: 12px; }
+  .stepinfo .crit { color: var(--ok); font-size: 11.5px; }
+  .stepinfo .warn { color: var(--warn); font-size: 11.5px; margin-top: 5px; }
+
+  #view { position: relative;
+    background: radial-gradient(ellipse at 50% 35%, #1a2431 0%, #0d1117 72%); }
+  #canvasHost { position: absolute; inset: 0; }
+
+  .lbl { font: 10.5px/1.2 "Segoe UI", sans-serif; color: #dfe6ee;
+    background: rgba(13,17,23,.82); border: 1px solid #354354;
+    border-radius: 3px; padding: 1px 5px; white-space: nowrap;
+    transform: translate(-50%, -50%); }
+  .lbl.pn { color: var(--accent); font-weight: 600; }
+  .lbl.dimv { color: var(--gold); border-color: #6b5320;
+    background: rgba(30,22,6,.9); font-variant-numeric: tabular-nums; }
+  .lbl.sta { color: #9fe0b8; border-color: #2c5340;
+    background: rgba(10,26,19,.85); font-size: 10px; letter-spacing: .05em; }
+  .lbl.datum { color: #ff9d7a; border-color: #5c3326;
+    background: rgba(32,16,11,.88); font-weight: 600; }
+
+  #hud { position: absolute; left: 12px; bottom: 12px; font-size: 11px;
+    color: var(--dim); background: rgba(13,17,23,.78);
+    border: 1px solid var(--line); border-radius: 5px; padding: 6px 9px;
+    pointer-events: none; }
+  #hud b { color: var(--ink); font-weight: 600; }
+  #viewtag { position: absolute; right: 12px; top: 12px; font-size: 11px;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--dim);
+    background: rgba(13,17,23,.78); border: 1px solid var(--line);
+    border-radius: 5px; padding: 5px 10px; pointer-events: none; }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center;
+    color: var(--dim); font-size: 13px; background: var(--bg); z-index: 5;
+    text-align: center; padding: 30px; }
+
+  table.bom { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.bom th { text-align: left; color: var(--dim); font-weight: 600;
+    font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+    padding: 4px 5px; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; background: var(--panel); }
+  table.bom td { padding: 4px 5px; border-bottom: 1px solid #1e2833; }
+  table.bom tbody tr { cursor: pointer; }
+  table.bom tbody tr:hover { background: #1b2530; }
+  table.bom tr.sel { background: #24354a; }
+  table.bom tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--gold); }
+  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px;
+    margin-right: 5px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.4); }
+  td.q { text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+  .card { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .card .pn { font-size: 15px; font-weight: 600; color: var(--accent); }
+  .card .nm { margin-bottom: 8px; }
+  .card dl { display: grid; grid-template-columns: 84px 1fr; gap: 3px 9px;
+    margin: 0; font-size: 11.5px; }
+  .card dt { color: var(--dim); }
+  .card dd { margin: 0; }
+  .card .tol { color: var(--gold); }
+  .card .note { margin-top: 9px; padding: 8px 9px; background: var(--panel-2);
+    border-left: 2px solid var(--warn); border-radius: 0 4px 4px 0;
+    font-size: 11.5px; color: #c9d2dc; }
+  .empty { padding: 14px 0; color: var(--dim); font-size: 12px; }
+  .legend { display: flex; flex-direction: column; gap: 3px; font-size: 11px;
+    color: var(--dim); }
+  .legend span { display: flex; align-items: center; }
+  a { color: var(--accent); }
+  .docs { font-size: 11.5px; line-height: 1.85; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= LEFT: title block + controls ================= -->
+  <aside class="panel left">
+    <div class="titleblock">
+      <h1>RWT-OB-001</h1>
+      <div class="sub">3D FABRICATION BLUEPRINT &middot; REV B</div>
+      <dl class="tb-grid">
+        <dt>Title</dt><dd>Focused-solar optical bench</dd>
+        <dt>Envelope</dt><dd>600 &times; 300 &times; 240 mm</dd>
+        <dt>Units</dt><dd>millimetres</dd>
+        <dt>Datum A</dt><dd>board top face &rarr; Z 0</dd>
+        <dt>Datum B</dt><dd>&minus;X end face &rarr; X 0</dd>
+        <dt>Datum C</dt><dd>&minus;Y side face &rarr; Y 0</dd>
+        <dt>Beam CL</dt><dd>Y 150 &middot; Z 100</dd>
+        <dt>Status</dt><dd style="color:var(--ok)">FABRICATION RELEASE</dd>
+      </dl>
+    </div>
+
+    <div class="sec">
+      <h2>Assembly state</h2>
+      <div class="row"><label for="explode">Explode</label>
+        <span class="val" id="explodeV">0 mm</span></div>
+      <input type="range" id="explode" min="0" max="100" value="0" />
+      <div class="btns" style="margin-top:8px">
+        <button id="bAsm" class="on">Assembled</button>
+        <button id="bExp">Exploded</button>
+        <button id="bSpin">Spin</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Section cut</h2>
+      <div class="btns" style="margin-bottom:8px">
+        <button class="sax on" data-ax="off">Off</button>
+        <button class="sax" data-ax="x">Cut X</button>
+        <button class="sax" data-ax="y">Cut Y</button>
+        <button class="sax" data-ax="z">Cut Z</button>
+      </div>
+      <div class="row"><label for="secpos">Plane at</label>
+        <span class="val" id="secposV">&mdash;</span></div>
+      <input type="range" id="secpos" min="0" max="100" value="55" />
+    </div>
+
+    <div class="sec">
+      <h2>Overlays</h2>
+      <label class="chk"><input type="checkbox" id="tFast" checked> Fasteners</label>
+      <label class="chk"><input type="checkbox" id="tDims" checked> Dimensions on selection</label>
+      <label class="chk"><input type="checkbox" id="tPn" checked> Part-number balloons</label>
+      <label class="chk"><input type="checkbox" id="tSta" checked> Station tags</label>
+      <label class="chk"><input type="checkbox" id="tDatum"> Datum planes + triad</label>
+      <label class="chk"><input type="checkbox" id="tBeam" checked> Beam path</label>
+      <label class="chk"><input type="checkbox" id="tPur" checked> Purchased items</label>
+      <label class="chk"><input type="checkbox" id="tEdge" checked> Edge lines</label>
+    </div>
+
+    <div class="sec">
+      <h2>Views</h2>
+      <div class="btns">
+        <button class="vw on" data-v="iso">ISO</button>
+        <button class="vw" data-v="front">Front</button>
+        <button class="vw" data-v="side">Side</button>
+        <button class="vw" data-v="top">Top</button>
+        <button class="vw" data-v="rear">Rear</button>
+        <button class="vw" data-v="det">Sample detail</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Build sequence</h2>
+      <div class="stepper" id="stepper"></div>
+      <div class="btns" style="margin-top:6px">
+        <button class="wide" id="bAll">Show all 14 steps</button>
+      </div>
+      <div class="stepinfo" id="stepinfo"></div>
+    </div>
+
+    <div class="sec">
+      <h2>Package documents</h2>
+      <div class="docs">
+        <a href="FABRICATION_PACKAGE.md">Master release &amp; tolerance standard</a><br />
+        <a href="OPTICAL_DESIGN_BASIS.md">Optical design basis &mdash; why the dims</a><br />
+        <a href="detail_drawings.html">Detail drawings &mdash; one sheet per part</a><br />
+        <a href="custom_parts_schedule.csv">Custom parts schedule</a><br />
+        <a href="purchase_specification.md">Purchase specification</a><br />
+        <a href="fastener_schedule.csv">Fastener schedule &amp; torques</a><br />
+        <a href="electrical_package.md">Electrical package &amp; interlock</a><br />
+        <a href="assembly_manual.md">Assembly manual &mdash; 14 steps</a><br />
+        <a href="inspection_qc.md">Inspection &amp; acceptance records</a><br />
+        <a href="../cad/rwt_ob_001_master.scad">Parametric master CAD</a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= CENTRE: 3D view ================= -->
+  <main id="view">
+    <div id="canvasHost"></div>
+    <div id="viewtag">ISO</div>
+    <div id="hud"></div>
+    <div id="loading">Loading three.js from unpkg&hellip;</div>
+  </main>
+
+  <!-- ================= RIGHT: spec card + BOM ================= -->
+  <aside class="panel right">
+    <div class="card" id="card"></div>
+    <div class="sec">
+      <h2>Bill of materials</h2>
+      <table class="bom">
+        <thead><tr><th>Part</th><th>Description</th><th class="q">Qty</th></tr></thead>
+        <tbody id="bom"></tbody>
+      </table>
+    </div>
+    <div class="sec">
+      <h2>Material key</h2>
+      <div class="legend" id="legend"></div>
+    </div>
+  </aside>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+/* =====================================================================
+   DESIGN CONSTANTS -- Rev B, single source of truth for this page.
+
+   Model coordinates are the real datum coordinates from
+   FABRICATION_PACKAGE.md section 2:
+       X from Datum B,  Y from Datum C,  Z from Datum A (board top face)
+
+   three.js is Y-up, so we map  (X, Y, Z) -> (X-300, Z, -(Y-150)).
+   That keeps the system right-handed and centres the board on the origin.
+   Helper P() does the conversion; every position below is written in
+   real datum coordinates so it can be checked against the schedules.
+   ===================================================================== */
+const BOARD = { L: 600, W: 300, T: 20, GRID: 25 };
+const CL = { Y: 150, Z: 100 };
+const STA = { S1: 100, S2: 150, S3: 300, S4: 404, S5: 410, S6: 480 };
+const PANEL_UNDER_Z = 155, PLATE_LH = 104, PLATE_RH = 196, FAN_Z = 108;
+
+const P = (x, y, z) => new THREE.Vector3(x - 300, z, -(y - CL.Y));
+
+const MAT = {
+  "MAT-1": { c: 0xb9c0c8, m: 0.72, r: 0.38, name: "6061-T6 mill finish" },
+  "MAT-2": { c: 0x32373f, m: 0.55, r: 0.62, name: "6061-T6 matt black anodised" },
+  "MAT-3": { c: 0x878e96, m: 0.70, r: 0.45, name: "Optical breadboard" },
+  "MAT-5": { c: 0x9fd8e8, m: 0.10, r: 0.08, name: "Borosilicate / optical glass", op: 0.40 },
+  "MAT-7": { c: 0x0a0c0f, m: 0.15, r: 0.96, name: "Absorptive optical black" },
+  "MAT-8": { c: 0x6f7681, m: 0.68, r: 0.42, name: "T-slot extrusion" },
+  "MAT-9": { c: 0x3b4350, m: 0.20, r: 0.70, name: "Opaque polycarbonate", op: 0.20 },
+  "PUR":   { c: 0x5a6b82, m: 0.45, r: 0.55, name: "Purchased item" },
+  "EMIT":  { c: 0xd8a271, m: 0.30, r: 0.60, name: "IR emitter (PUR-018)" },
+  "LED":   { c: 0xf2eccf, m: 0.10, r: 0.35, name: "LED panel (PUR-019)" },
+  "FAST":  { c: 0xd2d7de, m: 0.90, r: 0.25, name: "A2-70 stainless fastener" },
+  "DOWEL": { c: 0x8fa4bb, m: 0.95, r: 0.18, name: "Hardened dowel pin" },
+  "PTFE":  { c: 0xf4f4f0, m: 0.05, r: 0.55, name: "PTFE isolator (F-22)" },
+};
+
+/* =====================================================================
+   PART TABLE -- drives geometry, BOM, spec card and dimensions together.
+   dims = [X, Y, Z] extent in mm.   ex = explode direction in three-space.
+   ===================================================================== */
+const PARTS = [
+  { pn:"RWT-100", name:"Optical breadboard (PUR-008)", qty:1, mat:"MAT-3",
+    finish:"Anodised", sta:"Datum A / B / C", step:1, dims:[600,300,20],
+    tol:"Flatness 0.1/300 · grid 25.0 ±0.1", fast:"—",
+    mates:"Everything. M6 grid 23 × 11 from a 25 mm inset",
+    note:"Ream 3 × Ø4.00 H7 datum targets at (25,25), (575,25) and (25,275) before locating any station. Every downstream dimension is measured from these.",
+    build:"board", ex:[0,-1,0] },
+
+  { pn:"RWT-109", name:"Rail corner bracket", qty:4, mat:"MAT-1",
+    finish:"Mill, deburred", sta:"Enclosure", step:2, dims:[40,40,6],
+    tol:"General class 3.2", fast:"2 × F-01 M6×16 @ 8.0 N·m · 2 × F-04 M5×12 @ 4.5 N·m",
+    mates:"Breadboard ↔ 20×20 T-slot extrusion",
+    note:"Locate on its F-17 dowel before bolting — the dowel is what makes the frame square, not the bolts.",
+    build:"bracket109", ex:[0,-0.6,0] },
+
+  { pn:"ENC-RAIL", name:"Enclosure frame, 20×20 T-slot (PUR-025)", qty:12, mat:"MAT-8",
+    finish:"Anodised", sta:"Enclosure", step:2, dims:[600,300,240],
+    tol:"Diagonals equal within 1.0 mm", fast:"F-04 + F-24 T-nuts @ 4.5 N·m",
+    mates:"RWT-109 corner brackets",
+    note:"Bond the frame to the board with a 16 AWG strap and scrape the anodise under the lug. Anodising is an insulator, so a T-slot joint is not a reliable earth path.",
+    build:"rails", ex:[0,1.2,0] },
+
+  { pn:"PUR-001", name:"Solar simulator, collimated", qty:1, mat:"PUR",
+    finish:"—", sta:"S1 · X 100", step:3, dims:[80,90,90],
+    tol:"Exit aperture Z = 100 ±1.0", fast:"Own base, or 2 × Ø12.7 post",
+    mates:"Beam centreline",
+    note:"CRITICAL SPEC: collimation ≤ ±0.10° full angle. Spot size is 6 mm × source angle, so at ±0.25° the ≤50 µm acceptance gate fails. Order this item first — it drives the whole schedule.",
+    build:"sim", ex:[-1.4,0,0] },
+
+  { pn:"RWT-110", name:"Iris / shutter / ND stack plate", qty:1, mat:"MAT-2",
+    finish:"Matt black anodise, both faces", sta:"S2 · X 150", step:4, dims:[8,80,90],
+    tol:"Bore Ø50 H8 · 3-aperture coaxiality 0.2 TIR",
+    fast:"F-01 M6×16 @ 8.0 N·m · 2 × F-17 dowel · 12 × F-05 M4×10 @ 2.4 N·m",
+    mates:"Iris in the bore; shutter and ND on 25 / 50 mm standoffs at 66 PCD",
+    note:"The plate is NORMAL TO THE BEAM — its 8 mm dimension runs along X. Axial element spacing comes from spacer standoff length, not from features in the plate.",
+    build:"plate110", ex:[-1,0.3,0] },
+
+  { pn:"PUR-004", name:"Variable iris diaphragm, Ø1–25", qty:1, mat:"PUR",
+    finish:"Blackened metal blades", sta:"S2", step:4, dims:[50,50,14],
+    tol:"Aperture known to ±0.2 mm", fast:"Seats in the RWT-110 Ø50 H8 bore",
+    mates:"RWT-110",
+    note:"This is the part that SETS the spot size. The Ø9.0 mm working aperture is the 50 µm design point — see optical design basis §2. Blades must be metal; plastic will burn.",
+    build:"iris", ex:[-0.7,0.6,0] },
+
+  { pn:"PUR-005", name:"Shutter, fail-closed", qty:1, mat:"PUR",
+    finish:"Matt black blade", sta:"S2 +25", step:4, dims:[14,60,60],
+    tol:"≤ 20 ms response · timing ±5 ms", fast:"4 × F-05 on 25 mm standoffs",
+    mates:"RWT-110 downstream face",
+    note:"MUST fail CLOSED on loss of power, and is wired through the safety relay so any interlock trip closes it. Verified in QC-SAF-04.",
+    build:"shutter", ex:[-0.4,0.9,0] },
+
+  { pn:"PUR-006", name:"ND filter set, OD 0.3–3.0", qty:1, mat:"PUR",
+    finish:"—", sta:"S2 +50", step:4, dims:[40,40,40],
+    tol:"Neutral ±5% · flatness λ/4", fast:"4 × F-05 on 50 mm standoffs",
+    mates:"RWT-110 downstream face",
+    note:"Check the filter's own damage threshold against 1.68 kW/cm². Gelatin and plastic ND will burn through at this station.",
+    build:"nd", ex:[-0.2,1.2,0] },
+
+  { pn:"PUR-012", name:"XY translation stage, 13 mm travel", qty:1, mat:"PUR",
+    finish:"—", sta:"S5 · X 410", step:5, dims:[80,80,40],
+    tol:"≤ 10 µm resolution · ≤ 10 µm backlash", fast:"4 × F-06 M4×12 @ 2.4 N·m",
+    mates:"RWT-113 adapter plate",
+    note:"Check stage thread depth before torquing F-06 — bottoming the screw damages the bearing preload. Resolution must be a fraction of the 16 µm spot to hit a target cell repeatably.",
+    build:"stage", ex:[0,-0.6,0] },
+
+  { pn:"RWT-113", name:"Stage adapter plate", qty:1, mat:"MAT-1",
+    finish:"Mill, deburred", sta:"S5", step:5, dims:[80,80,8],
+    tol:"Bayonet concentric to stage travel centre ≤ 0.2",
+    fast:"4 × F-01 M6×16 @ 8.0 N·m · 2 × F-17 dowel",
+    mates:"Board grid ↔ XY stage ↔ RWT-108 bayonet",
+    note:"Interfaces the purchased stage to the board grid and carries the 3-lug bayonet socket for the dish holder.",
+    build:"plate113", ex:[0,0.35,0] },
+
+  { pn:"RWT-108", name:"Dish holder insert, 3-lug bayonet", qty:1, mat:"MAT-1",
+    finish:"Mill; top face matt black", sta:"S5 · sample plane", step:5, dims:[60,60,10],
+    tol:"Pocket Ø35.20 H7 · plane Z = 100.0 ±0.3",
+    fast:"3 × F-12 M3×16 @ 1.0 N·m",
+    mates:"RWT-113 socket, 40° lock · 35 mm culture dish",
+    note:"The dish seating surface IS the sample plane at Z = 100.0 ±0.3 and must coincide with the optical axis. The Ø20 centre through-hole gives transillumination and thermocouple access.",
+    build:"dish108", ex:[0,0.9,0] },
+
+  { pn:"RWT-101", name:"Heat panel chassis, 4×4 cell", qty:1, mat:"MAT-2",
+    finish:"Matt black anodise 15–25 µm", sta:"S5a · Z 155", step:6, dims:[80,80,10],
+    tol:"Cell pitch 20.00 ±0.05 cumulative · flatness 0.10/80",
+    fast:"16 × F-09 M3×8 @ 1.0 N·m · 4 × F-08 M4×20 @ 2.4 N·m",
+    mates:"RWT-102 boom, through 4 × F-22 PTFE isolators",
+    note:"Torque the 16 emitter screws in a CROSS PATTERN. Tightening them in sequence bows the chassis and fails the ±10% uniformity spec, which is the control arm's validity condition.",
+    build:"panel101", ex:[0,2.0,0] },
+
+  { pn:"RWT-102", name:"Heat panel boom arm", qty:1, mat:"MAT-1",
+    finish:"Mill, deburred", sta:"S5a", step:6, dims:[70,20,12],
+    tol:"Post bore Ø12.70 H7 · perpendicularity 0.1/10",
+    fast:"F-08 M4×20 + F-22 PTFE @ 2.4 N·m",
+    mates:"Ø12.7 post ↔ RWT-101",
+    note:"The F-22 PTFE isolators are MANDATORY. Without them panel heat conducts into the optical post and the focus walks off during long exposures — which looks exactly like a real biological time-dependence.",
+    build:"boom102", ex:[0.4,1.6,0] },
+
+  { pn:"PUR-018", name:"IR emitters, 24 V 10 W", qty:16, mat:"EMIT",
+    finish:"—", sta:"S5a", step:6, dims:[16,16,6],
+    tol:"Matched set, ±5% output spread", fast:"F-09 M3×8 @ 1.0 N·m each",
+    mates:"RWT-101 cell recesses, 4 quadrant groups A–D",
+    note:"160 W total. Wire in PARALLEL quadrants, never in series: a single series open-circuit takes out a whole string and silently destroys panel uniformity. Quadrant grouping makes a failure show up as a corner defect in QC-THM-01.",
+    build:"emitters", ex:[0,2.45,0] },
+
+  { pn:"RWT-103", name:"Light plate frame, LH (−Y)", qty:1, mat:"MAT-1",
+    finish:"Mill; inner face matt black", sta:"S5b · Y 104", step:7, dims:[100,6,100],
+    tol:"Flatness 0.10/100 · parallelism ≤ 1.0° to RH",
+    fast:"4 × F-07 M4×16 @ 2.4 N·m · 4 × F-10 M3×10 @ 1.0 N·m",
+    mates:"RWT-105 risers via dovetail · diffuser + LED panel",
+    note:"HANDED PART. The LH frame has NO fan bore. If the bore appears on this side the frames are swapped — swap them back, do not drill the other frame.",
+    build:"frameLH", ex:[0,0,1.4] },
+
+  { pn:"RWT-104", name:"Light plate frame, RH (+Y, fan bore)", qty:1, mat:"MAT-1",
+    finish:"Mill; inner face matt black", sta:"S5b · Y 196", step:7, dims:[100,6,100],
+    tol:"Flatness 0.10/100 · fan bore Ø36.0 +0.2/0 at Z 108 ±0.3",
+    fast:"4 × F-07 M4×16 @ 2.4 N·m · 4 × F-10 M3×10 @ 1.0 N·m",
+    mates:"RWT-105 risers · RWT-106 fan ring via the S5c key",
+    note:"HANDED PART. Only this frame carries the Ø36 fan bore and the S5c keyway that stops the fan ring being fitted to the wrong side.",
+    build:"frameRH", ex:[0,0,-1.4] },
+
+  { pn:"RWT-105", name:"Light plate riser bracket", qty:4, mat:"MAT-1",
+    finish:"Mill, deburred", sta:"S5b", step:7, dims:[30,30,60],
+    tol:"Dovetail female 20.2 / 8.1",
+    fast:"2 × F-03 M6×25 @ 8.0 N·m (slotted) · 2 × F-07 M4×16 @ 2.4 N·m",
+    mates:"Board grid ↔ plate frame dovetail",
+    note:"The M6 holes are SLOTTED for ±6 mm of lateral adjustment. Torque only AFTER parallelism and gap symmetry are set, then re-check — the plates shift slightly as the slotted joints clamp.",
+    build:"riser105", ex:[0,-0.55,0] },
+
+  { pn:"PUR-007", name:"Borosilicate diffuser, 84×90×3", qty:2, mat:"MAT-5",
+    finish:"Frosted one face", sta:"S5b", step:7, dims:[84,3,90],
+    tol:"≥ 90% diffuse transmission · ΔT ≥ 100 °C",
+    fast:"Retained by F-10 M3×10 clips @ 1.0 N·m",
+    mates:"RWT-103 / RWT-104 pockets",
+    note:"Do not overtighten F-10 — borosilicate cracks and you will be waiting on a replacement window.",
+    build:"glass", ex:[0,1.0,0] },
+
+  { pn:"PUR-019", name:"LED light panel, 24 V 18 W dimmable", qty:2, mat:"LED",
+    finish:"—", sta:"S5b", step:7, dims:[84,4,90],
+    tol:"Uniformity ≥ 85% · 0–10 V dim", fast:"Captive behind the diffuser",
+    mates:"Behind PUR-007 in each frame",
+    note:"36 W total, dimmed on 0–10 V so ambient illumination is a controlled variable rather than a confound.",
+    build:"ledpanel", ex:[0,1.5,0] },
+
+  { pn:"RWT-106", name:"Fan adapter ring", qty:1, mat:"MAT-1",
+    finish:"Mill, deburred", sta:"S5c · Z 108", step:8, dims:[56,8,56],
+    tol:"Bore Ø36.0 +0.2/0 · concentricity 0.1 TIR",
+    fast:"8 × F-11 M3×12 @ 1.0 N·m",
+    mates:"40 mm fan ↔ RWT-104 fan bore, via the S5c key notch",
+    note:"The S5c key notch means this ring physically cannot be fitted to the LH frame. No fan structure may come within 15 mm of the beam centreline.",
+    build:"ring106", ex:[0,0,-2.1] },
+
+  { pn:"PUR-020", name:"Axial fan 40×40×20, 24 V", qty:1, mat:"PUR",
+    finish:"—", sta:"S5c", step:8, dims:[40,20,40],
+    tol:"≥ 8 CFM · tach output required", fast:"4 × F-11 M3×12 @ 1.0 N·m",
+    mates:"RWT-106 bore, airflow OUTWARD",
+    note:"This fan is a LOCAL dish-surface convection control, not the enclosure's thermal solution — it removes roughly 4 W of a 209 W load. See electrical package §1.",
+    build:"fan", ex:[0,0,-2.5] },
+
+  { pn:"RWT-111", name:"Fresnel flip cell, Ø68 clear", qty:1, mat:"MAT-2",
+    finish:"Matt black anodise", sta:"S3 · X 300", step:9, dims:[88,16,88],
+    tol:"Seat Ø76 H8 to lens OD · IN centring ≤0.5 · OUT clearance ≥40",
+    fast:"RWT-111-R retainer (F-14, M84×1.0), hand tight + 1/8 turn",
+    mates:"Flip mount PUR-013 on a Ø12.7 post",
+    note:"This is the ARM SELECTOR. Fresnel IN = broad-field dose-matched control arm. Fresnel OUT = focused measurement arm. Flip repeatability ≤ 0.5 mm over 10 cycles. Never torque the retainer against the lens.",
+    build:"cell111", ex:[0,1.1,0] },
+
+  { pn:"PUR-003", name:"Fresnel lens Ø68, f = 100", qty:1, mat:"MAT-5",
+    finish:"—", sta:"S3", step:9, dims:[68,4,68],
+    tol:"EFL 100 ±5% · OD 76.0 −0.1/0", fast:"Retained by RWT-111-R",
+    mates:"RWT-111 Ø76 H8 seat, grooved face toward the source",
+    note:"Broad-field arm only. Its large étendue is an asset here — it produces the ~3.0 mm dose-matched control spot. Physics caps a Ø68 collector at a ~316 µm minimum spot, which is why it is NOT used for the focused arm.",
+    build:"fresnel", ex:[0,1.5,0] },
+
+  { pn:"RWT-107", name:"Beam dump body, 30° wedge cavity", qty:1, mat:"MAT-2",
+    finish:"Black anodise + MAT-7 absorptive in cavity ONLY", sta:"S6 · X 480",
+    step:10, dims:[60,60,60],
+    tol:"Wedge 30.0° ±0.5 · aperture concentric to CL ≤1.0",
+    fast:"4 × F-02 M6×20 @ 8.0 N·m · 2 × F-18 dowel",
+    mates:"RWT-117 post block — dowelled, so the bolts see tension only",
+    note:"SAFETY CRITICAL. The cavity gives ≥3 bounces before any escape path. Do NOT coat the fins: they need bare-aluminium emissivity to radiate. The IL4 dump-present switch means the source cannot be enabled with this removed.",
+    build:"dump107", ex:[1.2,0.4,0] },
+
+  { pn:"RWT-117", name:"Dump support post block", qty:1, mat:"MAT-1",
+    finish:"Mill, deburred", sta:"S6", step:10, dims:[50,50,50],
+    tol:"Post bore Ø25.00 H7",
+    fast:"4 × F-02 M6×20 @ 8.0 N·m · F-13 M8×30 clamp @ 12.0 N·m",
+    mates:"Ø25 pedestal post ↔ RWT-107",
+    note:"Raises the dump aperture to CL Z = 100 ±0.5. The clamp must hold the 2.5 kg dump without droop over time.",
+    build:"block117", ex:[1.0,-0.3,0] },
+
+  { pn:"RWT-115", name:"Interlock switch bracket", qty:2, mat:"MAT-1",
+    finish:"Mill, deburred", sta:"Enclosure", step:11, dims:[35,20,5],
+    tol:"Switch actuated at 2.0 ±0.5 mm travel",
+    fast:"2 × F-12 M3 · 1 × F-04 M5 T-slot @ 4.5 N·m",
+    mates:"NC door switches IL2 / IL3 ↔ enclosure rail",
+    note:"Part of the normally-closed series interlock chain. A broken wire or a pulled connector opens the chain, which is the safe state. Never substitute NO devices.",
+    build:"brk115", ex:[0,0.8,0.9] },
+
+  { pn:"RWT-118", name:"Thermocouple mast", qty:1, mat:"MAT-1",
+    finish:"Mill, deburred", sta:"S5", step:11, dims:[12,6,110],
+    tol:"Clears beam CL by ≥ 15 mm", fast:"F-01 M6×16 @ 8.0 N·m",
+    mates:"4 × K-type sheaths in Ø1.6 through-holes",
+    note:"Positions the four panel thermocouples for the QC-THM-01 uniformity map. A corner-localised deviation identifies a failed emitter quadrant immediately.",
+    build:"mast118", ex:[-0.4,0.7,0.8] },
+
+  { pn:"PUR-022", name:"Power supply, 24 VDC 250 W", qty:1, mat:"PUR",
+    finish:"Earthed metal case", sta:"Outside enclosure", step:11, dims:[100,60,40],
+    tol:"24.0 ±0.2 V no load · ±0.5 V at full load",
+    fast:"Chassis mount, PE bonded",
+    mates:"TB1 power distribution",
+    note:"209 W connected load = 84% utilisation. Do not run above 90%; if any emitter is uprated, move to a 350 W supply. The two bus runs must be 16 AWG, not the 22 AWG used elsewhere.",
+    build:"psu", ex:[-1.0,0.4,1.6] },
+
+  { pn:"RWT-112", name:"Aspheric condenser cell, Ø12 seat", qty:1, mat:"MAT-2",
+    finish:"Matt black anodise", sta:"S4 · X 404", step:12, dims:[25,20,25],
+    tol:"Seat Ø12.00 H8 · lens centre Z = 100 ±0.3",
+    fast:"RWT-112-R retainer (F-15), hand tight only",
+    mates:"Ø12.7 post · aspheric lens PUR-002",
+    note:"The front bore is chamfered 45° so the NA 0.60 cone is not vignetted. If the delivered lens working distance differs from 5.3 mm, MOVE S4 — never move the sample plane. Record the as-built X in QC-DIM-10b.",
+    build:"cell112", ex:[-0.8,0.9,0] },
+
+  { pn:"PUR-002", name:"Aspheric condenser, EFL 6.0, NA 0.60", qty:1, mat:"MAT-5",
+    finish:"AR coated 400–1100 nm", sta:"S4", step:12, dims:[12,7,12],
+    tol:"EFL 6.0 ±2% · WD 4.0–6.0 · damage ≥5 kW/cm²",
+    fast:"Retained by RWT-112-R",
+    mates:"RWT-112 Ø12.00 H8 seat, convex face to source",
+    note:"This lens sets the focused spot: d = 6.0 mm × source angular size. Predicted 15.6 µm with a ±0.10° simulator, 55.8 µm on direct sun. That is why source collimation is the critical purchase spec.",
+    build:"asph", ex:[-0.6,1.3,0] },
+
+  { pn:"ENC-PANEL", name:"Enclosure panels, opaque 3 mm (PUR-025)", qty:5, mat:"MAT-9",
+    finish:"Opaque / IR blocking", sta:"Enclosure", step:13, dims:[600,300,240],
+    tol:"—", fast:"F-04 M5×12 + F-24 T-nuts @ 4.5 N·m",
+    mates:"20×20 T-slot frame",
+    note:"CLEAR ACRYLIC IS NOT ACCEPTABLE — it transmits the hazard. The −Y face is left OPEN by design for bulk thermal exchange; the panels are stray-light and dust control only.",
+    build:"panels", ex:[0,1.6,0] },
+
+  { pn:"PUR-014", name:"Power meter + thermopile head", qty:1, mat:"PUR",
+    finish:"—", sta:"M1 · X 410, Y 55", step:14, dims:[40,40,25],
+    tol:"NIST-traceable cal · damage ≥5 kW/cm²",
+    fast:"Post mounted, parked off-axis",
+    mates:"Swings onto the beam CL for dose measurement",
+    note:"Must be a thermopile head — a photodiode head saturates at this irradiance. Provides the integrated power × time used to dose-match the focused and broad-field arms within ±5%.",
+    build:"meter", ex:[0,0.6,1.2] },
+];
+
+const STEPS = [
+  { t:"Establish datums on the breadboard",
+    d:"Verify flatness ≤0.1/300 and the M6 grid, then press three F-16 dowel pins into the reamed Ø4.00 H7 datum targets. Everything downstream locates from these.",
+    crit:"Verify: grid pitch ±0.1/100 · pins square to Datum A 0.1/10 → QC-DIM-01" },
+  { t:"Enclosure rails",
+    d:"Dowel each RWT-109 bracket BEFORE bolting so the frame is square by construction, then build the 20×20 T-slot frame and bond it to the board.",
+    crit:"Verify: diagonals equal within 1.0 mm · uprights square to Datum A within 0.5°",
+    warn:"Do not fit panels or the door yet — they obstruct steps 3 to 10." },
+  { t:"Source station S1",
+    d:"Mount the simulator so its exit aperture centre is at X 100, Y 150, Z 100 ±1.0. Set the height with a gauge, not by eye, and shim if needed.",
+    crit:"Verify: exit aperture Z = 100 ±1.0 → QC-DIM-02",
+    warn:"Do not power the simulator yet." },
+  { t:"Optical stack station S2",
+    d:"Mount RWT-110 normal to the beam with its bore on the centreline. Fit the iris into the Ø50 H8 bore, then the shutter and ND on 25 and 50 mm standoffs.",
+    crit:"Verify: three-aperture coaxiality ≤0.2 TIR · iris free over Ø1–25 → QC-DIM-03" },
+  { t:"Sample stage station S5",
+    d:"Bolt the XY stage to RWT-113, dowel and bolt that to the board, lock RWT-108 into the bayonet, then shim the dish seating surface to Z = 100.0 ±0.3.",
+    crit:"Verify: SAMPLE PLANE Z = 100.0 ±0.3 · dish seats with no rock → QC-DIM-04",
+    warn:"Check stage thread depth before torquing F-06 — bottoming out damages the bearing preload." },
+  { t:"Heat panel station S5a",
+    d:"Fit the 16 emitters with thermal paste, torquing in a cross pattern. Mount the boom on its post and hang the panel through the PTFE isolators. Set the underside to Z = 155.0 ±0.5.",
+    crit:"Verify: cell pitch 20.00 ±0.05 · chassis flat 0.1 · underside Z 155 ±0.5 → QC-DIM-05",
+    warn:"F-22 PTFE isolators are MANDATORY. Omitting them causes a focus walk-off that mimics a biological time-dependence." },
+  { t:"Light plates station S5b",
+    d:"Glaze both frames, fit the LED panels, dovetail the risers on, then set inner faces to Y 104 and 196 with symmetric gap and ≤1.0° parallelism BEFORE torquing the slotted F-03 bolts. Re-check afterwards.",
+    crit:"Verify: parallelism ≤1.0° · gap symmetry ±2.0 · panel clearance ≥6 each side → QC-DIM-06",
+    warn:"Confirm RWT-103 and RWT-104 are not swapped — only the RH frame has the fan bore." },
+  { t:"Fan station S5c",
+    d:"Fit the fan into RWT-106 with airflow OUTWARD, align the S5c key notch, and bolt to the RH frame only. Check for air bypass around the fan frame.",
+    crit:"Verify: bore centre ±1.0 · no fan structure within 15 mm of the beam CL → QC-DIM-07" },
+  { t:"Fresnel flip cell station S3",
+    d:"Seat the Fresnel grooved-face-to-source, retain hand tight plus an eighth turn, then set both hard stops: IN centred on the CL within 0.5 mm, OUT fully clear by ≥40 mm.",
+    crit:"Verify: flip repeatability ≤0.5 mm over 10 cycles → QC-DIM-08",
+    warn:"Never torque the retainer ring against the lens." },
+  { t:"Beam dump station S6",
+    d:"Confirm the cavity is coated and the fins are NOT, dowel the dump to RWT-117, set the aperture to CL Z = 100 ±0.5, and fit the IL4 dump-present switch.",
+    crit:"Verify: ZERO operator line-of-sight past the dump from any position → QC-DIM-09, QC-SAF-01",
+    warn:"SAFETY CRITICAL station. The dump must be installed before any source is enabled." },
+  { t:"Electrical — wire and prove the interlock",
+    d:"Wire TB1/TB2/TB3 using 16 AWG for the two bus runs, bond every metal part to ≤0.1 Ω, then run interlock tests T1 to T8 and the 30 minute full-load soak.",
+    crit:"Verify: T1–T8 all pass, especially T7 no-auto-restart → QC-ELE-01 to 05",
+    warn:"STOP GATE. Do not fit the condenser lens until T1–T8 pass. Once the focused arm is live, a failed interlock is a burn injury." },
+  { t:"Condenser cell station S4",
+    d:"Seat the aspheric convex-face-to-source, retain hand tight, and set X so the lens's MEASURED working distance lands on the sample plane at X 410. Nominal X is 404.",
+    crit:"Verify: lens centre Z = 100 ±0.3 · as-built X recorded · no NA 0.60 vignetting → QC-DIM-10",
+    warn:"PPE from here on: OD ≥ 5 eyewear at 400–1100 nm whenever a source is available." },
+  { t:"Enclosure panels and stray-light seal",
+    d:"Fit the five opaque panels and the interlocked door, leaving the −Y face open by design. Run the stray-light survey in a darkened room and patch every leak found.",
+    crit:"Verify: no visible beam-path light escaping any seam → QC-SAF-02",
+    warn:"Clear acrylic is NOT acceptable for the panels." },
+  { t:"Optical commissioning and sign-off",
+    d:"Run the alignment protocol, measure the focused spot by knife-edge scan, repeat the full alignment three times from scratch, then dose-match the two arms to within ±5%.",
+    crit:"ACCEPTANCE: mean FWHM ≤ 50 µm and CV ≤ 20% across three runs → QC-OPT-01",
+    warn:"Measured peak irradiance must be ≤ 4.63 kW/cm². A higher value is physically impossible and means the measurement is wrong, not that you beat thermodynamics." },
+];
+
+/* =====================================================================
+   SCENE SETUP
+   ===================================================================== */
+let scene, camera, renderer, labelRenderer, controls, clipPlane;
+const group = new THREE.Group();
+const byPn = new Map();
+const balloons = [];
+const dimGroup = new THREE.Group();
+const datumGroup = new THREE.Group();
+const beamGroup = new THREE.Group();
+const fastGroup = new THREE.Group();
+const staGroup = new THREE.Group();
+
+const state = { explode: 0, step: 0, sel: null, spin: false,
+                secAxis: "off", secPos: 55, view: "iso" };
+
+function matOf(code, extra = {}) {
+  const d = MAT[code] || MAT["MAT-1"];
+  const m = new THREE.MeshStandardMaterial({
+    color: d.c, metalness: d.m, roughness: d.r,
+    transparent: d.op !== undefined, opacity: d.op ?? 1,
+    side: THREE.DoubleSide, ...extra });
+  m.clippingPlanes = [clipPlane];
+  return m;
+}
+
+/* Geometry helpers. Sizes are always given in MODEL axes (X, Y, Z) and the
+   helper does the three.js swap, so call sites stay readable. */
+function box(sx, sy, sz, code) {
+  return new THREE.Mesh(new THREE.BoxGeometry(sx, sz, sy), matOf(code));
+}
+function cyl(d, h, code, seg = 36) {
+  return new THREE.Mesh(new THREE.CylinderGeometry(d / 2, d / 2, h, seg), matOf(code));
+}
+/** Ring / tube, axis along local z before rotation. */
+function tube(od, id, h, code, seg = 48) {
+  const s = new THREE.Shape();
+  s.absarc(0, 0, od / 2, 0, Math.PI * 2, false);
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, Math.max(id, 0.1) / 2, 0, Math.PI * 2, true);
+  s.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: seg });
+  g.translate(0, 0, -h / 2);
+  return new THREE.Mesh(g, matOf(code));
+}
+/** Rectangular frame with a rectangular window; local x = w, y = h, z = thick. */
+function frameRect(w, h, thick, winW, winH, code) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2);
+  s.lineTo(w / 2, h / 2);   s.lineTo(-w / 2, h / 2); s.closePath();
+  const win = new THREE.Path();
+  win.moveTo(-winW / 2, -winH / 2); win.lineTo(winW / 2, -winH / 2);
+  win.lineTo(winW / 2, winH / 2);   win.lineTo(-winW / 2, winH / 2); win.closePath();
+  s.holes.push(win);
+  const g = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false });
+  g.translate(0, 0, -thick / 2);
+  return new THREE.Mesh(g, matOf(code));
+}
+/** Rectangular plate with a round bore; local x = w, y = h, z = thick. */
+function platePierced(w, h, thick, boreD, code) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2);
+  s.lineTo(w / 2, h / 2);   s.lineTo(-w / 2, h / 2); s.closePath();
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, boreD / 2, 0, Math.PI * 2, true);
+  s.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false, curveSegments: 44 });
+  g.translate(0, 0, -thick / 2);
+  return new THREE.Mesh(g, matOf(code));
+}
+function withEdges(mesh) {
+  const e = new THREE.LineSegments(
+    new THREE.EdgesGeometry(mesh.geometry, 28),
+    new THREE.LineBasicMaterial({ color: 0x070b11, transparent: true, opacity: 0.55 }));
+  e.userData.isEdge = true;
+  mesh.add(e);
+  return mesh;
+}
+/* Axis-alignment shorthands for tubes/plates built in local XY.
+   axisX: local z -> model X   |  axisY: local z -> model Y (no rotation)
+   axisZ: local z -> model Z                                              */
+const axisX = o => { o.rotation.y = Math.PI / 2; return o; };
+const axisY = o => o;
+const axisZ = o => { o.rotation.x = Math.PI / 2; return o; };
+
+/* =====================================================================
+   PART GEOMETRY BUILDERS
+   ===================================================================== */
+const BUILD = {
+  board() {
+    const g = new THREE.Group();
+    const b = box(BOARD.L, BOARD.W, BOARD.T, "MAT-3");
+    b.position.copy(P(300, 150, -BOARD.T / 2));
+    g.add(withEdges(b));
+    // the full 23 x 11 M6 grid, instanced
+    const inst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(3, 3, 2.6, 10), matOf("MAT-2"), 23 * 11);
+    const m4 = new THREE.Matrix4(); let i = 0;
+    for (let ix = 0; ix < 23; ix++) for (let iy = 0; iy < 11; iy++) {
+      const p = P(25 + ix * BOARD.GRID, 25 + iy * BOARD.GRID, -0.7);
+      inst.setMatrixAt(i++, m4.makeTranslation(p.x, p.y, p.z));
+    }
+    g.add(inst);
+    for (const [x, y] of [[25, 25], [575, 25], [25, 275]]) {
+      const d = cyl(4, 16, "DOWEL", 14);
+      d.position.copy(P(x, y, 4)); g.add(d);
+    }
+    return g;
+  },
+
+  bracket109() {
+    const g = new THREE.Group();
+    for (const [x, y] of [[30, 30], [570, 30], [30, 270], [570, 270]]) {
+      const b = box(40, 40, 6, "MAT-1");
+      b.position.copy(P(x, y, 3)); g.add(withEdges(b));
+    }
+    return g;
+  },
+
+  rails() {
+    const g = new THREE.Group();
+    const add = (sx, sy, sz, x, y, z) => {
+      const m = box(sx, sy, sz, "MAT-8");
+      m.position.copy(P(x, y, z)); g.add(withEdges(m));
+    };
+    for (const [x, y] of [[20, 20], [580, 20], [20, 280], [580, 280]])
+      add(20, 20, 240, x, y, 120);
+    for (const y of [20, 280]) add(600, 20, 20, 300, y, 250);
+    for (const x of [20, 580]) add(20, 260, 20, x, 150, 250);
+    return g;
+  },
+
+  sim() {
+    const g = new THREE.Group();
+    const body = box(80, 90, 90, "PUR");
+    body.position.copy(P(60, 150, 100)); g.add(withEdges(body));
+    const flange = axisX(tube(56, 20, 10, "MAT-2"));
+    flange.position.copy(P(100, 150, 100)); g.add(flange);
+    return g;
+  },
+
+  plate110() {
+    const g = new THREE.Group();
+    const p = axisX(platePierced(80, 90, 8, 50, "MAT-2"));
+    p.position.copy(P(154, 150, 100)); g.add(withEdges(p));
+    const ped = box(20, 20, 30, "MAT-2");          // boss carrying the post bore
+    ped.position.copy(P(154, 150, 40)); g.add(ped);
+    const post = cyl(12.7, 30, "MAT-1", 20);
+    post.position.copy(P(154, 150, 14)); g.add(post);
+    const holder = axisZ(tube(25, 13, 24, "MAT-1"));
+    holder.position.copy(P(154, 150, 12)); g.add(holder);
+    return g;
+  },
+  iris() {
+    const g = new THREE.Group();
+    const housing = axisX(tube(50, 9, 12, "MAT-2"));
+    housing.position.copy(P(154, 150, 100)); g.add(housing);
+    const lever = box(4, 4, 26, "MAT-1");
+    lever.position.copy(P(154, 150, 126)); g.add(lever);
+    return g;
+  },
+  shutter() {
+    const g = new THREE.Group();
+    const b = box(14, 60, 60, "PUR");
+    b.position.copy(P(179, 150, 100)); g.add(withEdges(b));
+    const ap = axisX(tube(26, 12, 14, "MAT-2"));
+    ap.position.copy(P(179, 150, 100)); g.add(ap);
+    for (const dz of [-33, 33]) {                       // 25 mm standoffs
+      const s = cyl(6, 25, "FAST", 12);
+      s.rotation.z = Math.PI / 2;
+      s.position.copy(P(166, 150, 100 + dz)); g.add(s);
+    }
+    return g;
+  },
+  nd() {
+    const g = new THREE.Group();
+    const holder = axisX(tube(40, 25, 8, "MAT-2"));
+    holder.position.copy(P(204, 150, 100)); g.add(holder);
+    const f = cyl(25, 3, "MAT-5", 30);
+    f.rotation.z = Math.PI / 2;
+    f.position.copy(P(204, 150, 100)); g.add(f);
+    for (const dz of [-33, 33]) {                       // 50 mm standoffs
+      const s = cyl(6, 50, "FAST", 12);
+      s.rotation.z = Math.PI / 2;
+      s.position.copy(P(179, 150, 100 + dz)); g.add(s);
+    }
+    return g;
+  },
+
+  stage() {
+    const g = new THREE.Group();
+    const lower = box(80, 80, 22, "PUR");
+    lower.position.copy(P(410, 150, 11)); g.add(withEdges(lower));
+    const upper = box(70, 70, 18, "PUR");
+    upper.position.copy(P(410, 150, 31)); g.add(withEdges(upper));
+    const dx = cyl(12, 30, "MAT-1", 16);                // X micrometre
+    dx.rotation.z = Math.PI / 2;
+    dx.position.copy(P(456, 150, 20)); g.add(dx);
+    const dy = axisZ(cyl(12, 30, "MAT-1", 16));         // Y micrometre
+    dy.position.copy(P(410, 196, 20)); g.add(dy);
+    return g;
+  },
+  plate113() {
+    const m = box(80, 80, 8, "MAT-1");
+    m.position.copy(P(410, 150, 44));
+    return withEdges(m);
+  },
+  dish108() {
+    const g = new THREE.Group();
+    const body = axisZ(tube(60, 20, 10, "MAT-1"));
+    body.position.copy(P(410, 150, 53)); g.add(body);
+    for (const a of [0, 120, 240]) {
+      const r = 31, rad = a * Math.PI / 180;
+      const l = box(2.4, 8, 3, "MAT-1");
+      l.position.copy(P(410 + r * Math.cos(rad), 150 + r * Math.sin(rad), 51));
+      l.rotation.y = -rad; g.add(l);
+    }
+    const dish = cyl(35, 9, "MAT-5", 40);               // 35 mm culture dish
+    dish.position.copy(P(410, 150, 62)); g.add(dish);
+    return g;
+  },
+
+  panel101() {
+    const g = new THREE.Group();
+    const body = box(80, 80, 10, "MAT-2");
+    body.position.copy(P(410, 150, PANEL_UNDER_Z + 5)); g.add(withEdges(body));
+    for (let i = 0; i < 8; i++) {
+      const f = box(60, 2, 6, "MAT-2");
+      f.position.copy(P(410, 150 - 31.5 + i * 9, PANEL_UNDER_Z + 13)); g.add(f);
+    }
+    return g;
+  },
+  emitters() {
+    const g = new THREE.Group();
+    for (let ix = 0; ix < 4; ix++) for (let iy = 0; iy < 4; iy++) {
+      const c = box(16, 16, 6, "EMIT");
+      c.position.copy(P(410 - 30 + ix * 20, 150 - 30 + iy * 20, PANEL_UNDER_Z - 1));
+      g.add(withEdges(c));
+    }
+    return g;
+  },
+  boom102() {
+    const g = new THREE.Group();
+    const arm = box(70, 20, 12, "MAT-1");
+    arm.position.copy(P(433, 195, PANEL_UNDER_Z + 21)); g.add(withEdges(arm));
+    const post = cyl(12.7, 175, "MAT-1", 20);
+    post.position.copy(P(465, 195, 88)); g.add(post);
+    const holder = axisZ(tube(25, 13, 50, "MAT-1"));
+    holder.position.copy(P(465, 195, 25)); g.add(holder);
+    for (const [dx, dy] of [[-10, -10], [10, -10], [-10, 10], [10, 10]]) {
+      const w = cyl(9, 1, "PTFE", 16);
+      w.position.copy(P(433 + dx, 195 + dy, PANEL_UNDER_Z + 15)); g.add(w);
+    }
+    return g;
+  },
+
+  frameLH() {
+    const f = axisY(frameRect(100, 100, 6, 76, 82, "MAT-1"));
+    f.position.copy(P(410, PLATE_LH - 3, 110));
+    return withEdges(f);
+  },
+  frameRH() {
+    const g = new THREE.Group();
+    const f = axisY(frameRect(100, 100, 6, 76, 82, "MAT-1"));
+    f.position.copy(P(410, PLATE_RH + 3, 110)); g.add(withEdges(f));
+    const boss = axisY(tube(44, 36.2, 6, "MAT-1"));     // Ø36 fan bore boss
+    boss.position.copy(P(410, PLATE_RH + 3, FAN_Z)); g.add(boss);
+    return g;
+  },
+  riser105() {
+    const g = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const y = side < 0 ? PLATE_LH - 11 : PLATE_RH + 11;
+      for (const dx of [-25, 25]) {
+        const up = box(30, 8, 60, "MAT-1");
+        up.position.copy(P(410 + dx, y, 30)); g.add(withEdges(up));
+        const foot = box(30, 30, 8, "MAT-1");
+        foot.position.copy(P(410 + dx, y + side * 11, 4)); g.add(withEdges(foot));
+      }
+    }
+    return g;
+  },
+  glass() {
+    const g = new THREE.Group();
+    for (const y of [PLATE_LH - 1.5, PLATE_RH + 1.5]) {
+      const p = box(84, 3, 90, "MAT-5");
+      p.position.copy(P(410, y, 110)); g.add(p);
+    }
+    return g;
+  },
+  ledpanel() {
+    const g = new THREE.Group();
+    for (const y of [PLATE_LH - 8, PLATE_RH + 8]) {
+      const p = box(84, 4, 90, "LED");
+      p.position.copy(P(410, y, 110)); g.add(withEdges(p));
+    }
+    return g;
+  },
+
+  ring106() {
+    const r = axisY(tube(56, 36.2, 8, "MAT-1"));
+    r.position.copy(P(410, PLATE_RH + 11, FAN_Z));
+    return r;
+  },
+  fan() {
+    const g = new THREE.Group();
+    const fr = axisY(frameRect(40, 40, 20, 37, 37, "PUR"));
+    fr.position.copy(P(410, PLATE_RH + 25, FAN_Z)); g.add(fr);
+    const hub = axisZ(cyl(14, 18, "PUR", 20));
+    hub.rotation.x = Math.PI / 2;
+    hub.position.copy(P(410, PLATE_RH + 25, FAN_Z)); g.add(hub);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const b = box(15, 3, 2.5, "PUR");
+      b.position.copy(P(410 + 12 * Math.cos(a), PLATE_RH + 25, FAN_Z + 12 * Math.sin(a)));
+      b.rotation.z = a + 0.5; g.add(b);
+    }
+    return g;
+  },
+
+  cell111() {
+    const g = new THREE.Group();
+    const c = axisX(tube(88, 68, 16, "MAT-2"));
+    c.position.copy(P(300, 150, CL.Z)); g.add(c);
+    const post = cyl(12.7, 90, "MAT-1", 20);
+    post.position.copy(P(300, 150, 45)); g.add(post);
+    const holder = axisZ(tube(25, 13, 50, "MAT-1"));
+    holder.position.copy(P(300, 150, 25)); g.add(holder);
+    return g;
+  },
+  fresnel() {
+    const l = cyl(68, 4, "MAT-5", 48);
+    l.rotation.z = Math.PI / 2;
+    l.position.copy(P(300, 150, CL.Z));
+    return l;
+  },
+
+  dump107() {
+    const g = new THREE.Group();
+    const body = box(60, 60, 60, "MAT-2");
+    body.position.copy(P(510, 150, CL.Z)); g.add(withEdges(body));
+    // 30 deg included wedge cavity -- inspect it with the X section cut
+    const cav = new THREE.Mesh(
+      new THREE.ConeGeometry(13.4, 50, 36, 1, true), matOf("MAT-7"));
+    cav.rotation.z = -Math.PI / 2;
+    cav.position.copy(P(508, 150, CL.Z)); g.add(cav);
+    const ap = axisX(tube(25, 0.1, 3, "MAT-7"));
+    ap.position.copy(P(481, 150, CL.Z)); g.add(ap);
+    for (let i = 0; i < 12; i++) {                      // bare-Al radiating fins
+      const f = box(10, 2, 10, "MAT-1");
+      f.position.copy(P(545, 150 - 27.5 + i * 5, CL.Z + 6)); g.add(f);
+    }
+    return g;
+  },
+  block117() {
+    const g = new THREE.Group();
+    const b = box(50, 50, 50, "MAT-1");
+    b.position.copy(P(505, 150, 25)); g.add(withEdges(b));
+    const post = cyl(25, 40, "MAT-1", 24);
+    post.position.copy(P(505, 150, 50)); g.add(post);
+    return g;
+  },
+
+  brk115() {
+    const g = new THREE.Group();
+    for (const x of [120, 460]) {
+      const b = box(35, 5, 20, "MAT-1");
+      b.position.copy(P(x, 24, 200)); g.add(withEdges(b));
+      const sw = box(12, 10, 10, "PUR");
+      sw.position.copy(P(x, 32, 200)); g.add(sw);
+    }
+    return g;
+  },
+  mast118() {
+    const g = new THREE.Group();
+    const m = box(12, 6, 110, "MAT-1");
+    m.position.copy(P(350, 100, 55)); g.add(withEdges(m));
+    for (const z of [70, 82, 94, 106]) {
+      const tc = axisZ(cyl(1.6, 55, "FAST", 8));
+      tc.rotation.x = Math.PI / 2;
+      tc.position.copy(P(350, 127, z)); g.add(tc);
+    }
+    return g;
+  },
+  psu() {
+    const b = box(100, 60, 40, "PUR");
+    b.position.copy(P(80, 40, 205));
+    return withEdges(b);
+  },
+
+  cell112() {
+    const g = new THREE.Group();
+    const c = axisX(tube(25, 9, 20, "MAT-2"));
+    c.position.copy(P(394, 150, CL.Z)); g.add(c);
+    const post = cyl(12.7, 88, "MAT-1", 20);
+    post.position.copy(P(394, 150, 44)); g.add(post);
+    const holder = axisZ(tube(25, 13, 50, "MAT-1"));
+    holder.position.copy(P(394, 150, 25)); g.add(holder);
+    return g;
+  },
+  asph() {
+    const l = cyl(12, 7, "MAT-5", 32);
+    l.rotation.z = Math.PI / 2;
+    l.position.copy(P(401, 150, CL.Z));
+    return l;
+  },
+
+  panels() {
+    const g = new THREE.Group();
+    const add = (sx, sy, sz, x, y, z) => {
+      const m = box(sx, sy, sz, "MAT-9");
+      m.position.copy(P(x, y, z)); g.add(m);
+    };
+    add(600, 3, 240, 300, 281.5, 120);   // +Y wall; -Y face stays open by design
+    add(3, 260, 240, 21.5, 150, 120);    // -X wall
+    add(3, 260, 240, 578.5, 150, 120);   // +X wall
+    add(600, 260, 3, 300, 150, 238.5);   // roof
+    return g;
+  },
+  meter() {
+    const g = new THREE.Group();
+    const head = axisX(tube(40, 12, 25, "PUR"));
+    head.position.copy(P(410, 55, CL.Z)); g.add(head);
+    const post = cyl(12.7, 88, "MAT-1", 16);
+    post.position.copy(P(410, 55, 44)); g.add(post);
+    return g;
+  },
+};
+
+/* =====================================================================
+   FASTENERS -- representative placement of the 331-piece schedule
+   ===================================================================== */
+function buildFasteners() {
+  const g = new THREE.Group();
+  const screw = (x, y, z, d = 6, h = 16) => {
+    const s = new THREE.Group();
+    const shank = cyl(d, h, "FAST", 12);
+    const head = cyl(d * 1.65, d * 0.8, "FAST", 14);
+    head.position.y = h / 2;
+    s.add(shank, head);
+    s.position.copy(P(x, y, z));
+    g.add(s);
+  };
+  const pin = (x, y, z, h = 14) => {
+    const p = cyl(4, h, "DOWEL", 12);
+    p.position.copy(P(x, y, z)); g.add(p);
+  };
+
+  // F-01 board-grid M6 at each station foot
+  for (const [x, y] of [[154,150],[300,150],[394,150],[410,55],[350,100],
+                        [465,195],[385,125],[435,175],[30,30],[570,30],
+                        [30,270],[570,270]]) screw(x, y, 12, 6, 16);
+  // F-09 emitter M3, 16 off
+  for (let ix = 0; ix < 4; ix++) for (let iy = 0; iy < 4; iy++)
+    screw(410 - 30 + ix * 20, 150 - 30 + iy * 20, PANEL_UNDER_Z - 4, 3, 8);
+  // F-07 plate M4 and F-03 riser M6
+  for (const side of [-1, 1]) {
+    const y = side < 0 ? PLATE_LH - 11 : PLATE_RH + 11;
+    for (const dx of [-25, 25]) { screw(410 + dx, y, 64, 4, 16);
+                                  screw(410 + dx, y + side * 11, 12, 6, 25); }
+  }
+  // F-11 fan ring M3
+  for (const [dx, dz] of [[16,16],[-16,16],[16,-16],[-16,-16]])
+    screw(410 + dx, PLATE_RH + 18, FAN_Z + dz, 3, 12);
+  // F-02 dump base M6 + F-18 shear dowels
+  for (const [dx, dy] of [[-18,-18],[18,-18],[-18,18],[18,18]])
+    screw(505 + dx, 150 + dy, 62, 6, 20);
+  for (const dy of [-15, 15]) pin(510, 150 + dy, 66, 16);
+  // F-16 datum pins + F-17 relocation pins
+  for (const [x, y] of [[410,138],[410,162],[154,132],[154,168],[505,140],[505,160]])
+    pin(x, y, 6);
+  return g;
+}
+
+/* =====================================================================
+   OVERLAYS
+   ===================================================================== */
+function tag(text, cls, pos) {
+  const d = document.createElement("div");
+  d.className = `lbl ${cls}`;
+  d.textContent = text;
+  const o = new CSS2DObject(d);
+  o.position.copy(pos);
+  return o;
+}
+
+function buildDatums() {
+  const g = new THREE.Group();
+  const plane = (w, h, rot, pos, col) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.11,
+        side: THREE.DoubleSide, depthWrite: false }));
+    m.rotation.set(rot[0], rot[1], rot[2]);
+    m.position.copy(pos); g.add(m);
+  };
+  plane(600, 300, [-Math.PI / 2, 0, 0], P(300, 150, 0), 0xff9d7a);
+  plane(300, 250, [0, Math.PI / 2, 0], P(0, 150, 115), 0x7ac0ff);
+  plane(600, 250, [0, 0, 0], P(300, 0, 115), 0x9fe0b8);
+  g.add(tag("DATUM A · board top · Z 0", "datum", P(210, 150, 4)));
+  g.add(tag("DATUM B · −X end · X 0", "datum", P(0, 150, 128)));
+  g.add(tag("DATUM C · −Y side · Y 0", "datum", P(300, 0, 128)));
+  const ax = new THREE.AxesHelper(80);
+  ax.position.copy(P(0, 150, 0)); g.add(ax);
+  return g;
+}
+
+function buildStations() {
+  const g = new THREE.Group();
+  for (const [t, p] of [
+    ["S1 · simulator · X 100", P(100, 150, 172)],
+    ["S2 · iris / shutter / ND · X 150", P(170, 150, 152)],
+    ["S3 · Fresnel flip · X 300", P(300, 150, 132)],
+    ["S4 · condenser · X 404", P(380, 150, 124)],
+    ["S5 · sample plane · X 410 Z 100", P(440, 78, 100)],
+    ["S5a · heat panel · Z 155", P(480, 150, 182)],
+    ["S5b · light plates · Y 104 / 196", P(348, 222, 152)],
+    ["S5c · fan · Z 108", P(410, 246, 108)],
+    ["S6 · beam dump · X 480", P(528, 150, 156)],
+    ["M1 · power meter", P(410, 34, 132)],
+  ]) g.add(tag(t, "sta", p));
+  return g;
+}
+
+function buildBeam() {
+  const g = new THREE.Group();
+  const bm = () => new THREE.MeshBasicMaterial({ color: 0xffc24d, transparent: true,
+    opacity: 0.18, side: THREE.DoubleSide, depthWrite: false });
+  const col = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.5, 4.5, STA.S4 - STA.S1, 24), bm());
+  col.rotation.z = Math.PI / 2;
+  col.position.copy(P((STA.S1 + STA.S4) / 2, 150, CL.Z)); g.add(col);
+
+  const cone = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.5, 0.05, STA.S5 - STA.S4, 24), bm());
+  cone.rotation.z = -Math.PI / 2;
+  cone.position.copy(P((STA.S4 + STA.S5) / 2, 150, CL.Z)); g.add(cone);
+
+  const div = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 12.5, STA.S6 - STA.S5, 24), bm());
+  div.rotation.z = -Math.PI / 2;
+  div.position.copy(P((STA.S5 + STA.S6) / 2, 150, CL.Z)); g.add(div);
+
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([P(20, 150, CL.Z), P(548, 150, CL.Z)]),
+    new THREE.LineDashedMaterial({ color: 0xffc24d, dashSize: 9, gapSize: 6,
+      transparent: true, opacity: 0.75 }));
+  line.computeLineDistances(); g.add(line);
+
+  g.add(tag("focused arm · Ø9 stop → 15.6 µm predicted", "dimv", P(235, 150, 116)));
+  return g;
+}
+
+/* =====================================================================
+   DIMENSION ANNOTATIONS
+   ===================================================================== */
+function clearDims() {
+  while (dimGroup.children.length) {
+    const c = dimGroup.children.pop();
+    c.traverse(o => { if (o.element) o.element.remove(); });
+    dimGroup.remove(c);
+  }
+}
+
+function dimLine(a, b, text) {
+  const g = new THREE.Group();
+  const mat = new THREE.LineBasicMaterial({ color: 0xffc24d });
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), mat));
+  for (const p of [a, b]) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(1.5, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffc24d }));
+    s.position.copy(p); g.add(s);
+  }
+  g.add(tag(text, "dimv", a.clone().add(b).multiplyScalar(0.5)));
+  return g;
+}
+
+function buildDims(part) {
+  clearDims();
+  if (!part || !document.getElementById("tDims").checked) return;
+  const entry = byPn.get(part.pn);
+  if (!entry || !entry.root.visible) return;
+
+  const bb = new THREE.Box3();
+  entry.root.traverse(o => { if (o.isMesh && !o.userData.isEdge) bb.expandByObject(o); });
+  if (bb.isEmpty()) return;
+
+  const { min, max } = bb, pad = 18;
+  const [dx, dy, dz] = part.dims;
+
+  // three.x spans model X · three.y spans model Z · three.z spans model Y
+  dimGroup.add(dimLine(new THREE.Vector3(min.x, min.y - pad, max.z + pad),
+                       new THREE.Vector3(max.x, min.y - pad, max.z + pad),
+                       `X ${dx.toFixed(1)}`));
+  dimGroup.add(dimLine(new THREE.Vector3(max.x + pad, min.y - pad, min.z),
+                       new THREE.Vector3(max.x + pad, min.y - pad, max.z),
+                       `Y ${dy.toFixed(1)}`));
+  dimGroup.add(dimLine(new THREE.Vector3(max.x + pad, min.y, max.z + pad),
+                       new THREE.Vector3(max.x + pad, max.y, max.z + pad),
+                       `Z ${dz.toFixed(1)}`));
+  dimGroup.add(tag(`top at Z ${max.y.toFixed(1)} from Datum A`, "dimv",
+    new THREE.Vector3((min.x + max.x) / 2, max.y + pad, min.z - pad)));
+}
+
+/* =====================================================================
+   INIT
+   ===================================================================== */
+function init() {
+  clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e6);
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x0d1117, 1100, 2400);
+
+  const host = document.getElementById("canvasHost");
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.localClippingEnabled = true;
+  host.appendChild(renderer.domElement);
+
+  labelRenderer = new CSS2DRenderer();
+  labelRenderer.domElement.style.position = "absolute";
+  labelRenderer.domElement.style.top = "0";
+  labelRenderer.domElement.style.left = "0";
+  labelRenderer.domElement.style.pointerEvents = "none";
+  host.appendChild(labelRenderer.domElement);
+
+  camera = new THREE.PerspectiveCamera(42, 1, 1, 6000);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+
+  scene.add(new THREE.HemisphereLight(0xf2f6ff, 0x2a3138, 1.1));
+  const key = new THREE.DirectionalLight(0xffffff, 1.3);
+  key.position.set(420, 620, 380); scene.add(key);
+  const fill = new THREE.DirectionalLight(0x9fc4ff, 0.5);
+  fill.position.set(-380, 240, -320); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffd9a0, 0.35);
+  rim.position.set(120, -180, 420); scene.add(rim);
+
+  const grid = new THREE.GridHelper(1600, 64, 0x223040, 0x18222c);
+  grid.position.y = -BOARD.T - 0.6; scene.add(grid);
+
+  for (const part of PARTS) {
+    const builder = BUILD[part.build];
+    if (!builder) { console.warn("no builder for", part.pn); continue; }
+    const root = new THREE.Group();
+    root.add(builder());
+    root.userData.pn = part.pn;
+    root.traverse(o => { if (o.isMesh) o.userData.pn = part.pn; });
+
+    // balloon is a child of the root so it travels with the explode offset
+    const bb = new THREE.Box3().setFromObject(root);
+    if (!bb.isEmpty()) {
+      const d = document.createElement("div");
+      d.className = "lbl pn";
+      d.textContent = part.pn;
+      d.style.pointerEvents = "auto";
+      d.style.cursor = "pointer";
+      d.addEventListener("click", e => { e.stopPropagation(); select(part.pn); });
+      const o = new CSS2DObject(d);
+      o.position.set((bb.min.x + bb.max.x) / 2, bb.max.y + 12,
+                     (bb.min.z + bb.max.z) / 2);
+      root.add(o);
+      balloons.push(o);
+    }
+
+    group.add(root);
+    byPn.set(part.pn, { root, part });
+  }
+
+  fastGroup.add(buildFasteners());
+  datumGroup.add(buildDatums());
+  staGroup.add(buildStations());
+  beamGroup.add(buildBeam());
+  group.add(fastGroup);
+  scene.add(group, datumGroup, staGroup, beamGroup, dimGroup);
+  datumGroup.visible = false;
+
+  document.getElementById("loading")?.remove();
+  wireUI(); buildBom(); buildLegend();
+  renderCard(null); setStep(0); setView("iso"); applySection();
+  resize();
+  addEventListener("resize", resize);
+  renderer.domElement.addEventListener("pointerdown", onPick);
+  animate();
+}
+
+/* =====================================================================
+   INTERACTION
+   ===================================================================== */
+const ray = new THREE.Raycaster();
+function onPick(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  const ndc = new THREE.Vector2(
+    ((ev.clientX - r.left) / r.width) * 2 - 1,
+    -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  for (const h of ray.intersectObjects(group.children, true)) {
+    if (h.object.userData.isEdge) continue;
+    let o = h.object;
+    while (o && !o.userData.pn) o = o.parent;
+    if (o && o.userData.pn) { select(o.userData.pn); return; }
+  }
+  select(null);
+}
+
+function select(pn) {
+  state.sel = pn;
+  applyHighlight();
+  const part = pn ? byPn.get(pn)?.part : null;
+  renderCard(part);
+  buildDims(part);
+  for (const tr of document.querySelectorAll("#bom tr"))
+    tr.classList.toggle("sel", tr.dataset.pn === pn);
+}
+
+const GOLD = new THREE.Color(0xffc24d);
+function applyHighlight() {
+  for (const [pn, { root, part }] of byPn) {
+    const isSel = pn === state.sel;
+    const isStep = state.step > 0 && part.step === state.step;
+    root.traverse(o => {
+      if (!o.isMesh || o.userData.isEdge) return;
+      const m = o.material;
+      if (!m.userData.base) m.userData.base = m.color.clone();
+      if (isSel) m.color.copy(GOLD);
+      else if (isStep) m.color.copy(m.userData.base).lerp(GOLD, 0.5);
+      else m.color.copy(m.userData.base);
+      if (m.emissive) m.emissive.setHex(isSel ? 0x3a2a00 : 0x000000);
+    });
+  }
+}
+
+function renderCard(part) {
+  const el = document.getElementById("card");
+  if (!part) {
+    el.innerHTML = `<div class="empty">Click any part in the 3D view, a
+      <span style="color:var(--accent)">part-number balloon</span>, or a row in
+      the bill of materials to see its fabrication specification, tolerances,
+      fasteners and dimensions.</div>`;
+    return;
+  }
+  const [dx, dy, dz] = part.dims;
+  el.innerHTML = `
+    <div class="pn">${part.pn}</div>
+    <div class="nm">${part.name}</div>
+    <dl>
+      <dt>Qty</dt><dd>${part.qty}</dd>
+      <dt>Material</dt><dd>${MAT[part.mat]?.name ?? part.mat}
+        <span style="color:var(--dim)">(${part.mat})</span></dd>
+      <dt>Finish</dt><dd>${part.finish}</dd>
+      <dt>Station</dt><dd>${part.sta}</dd>
+      <dt>Envelope</dt><dd>${dx} &times; ${dy} &times; ${dz} mm
+        <span style="color:var(--dim)">X&times;Y&times;Z</span></dd>
+      <dt>Tolerance</dt><dd class="tol">${part.tol}</dd>
+      <dt>Fasteners</dt><dd>${part.fast}</dd>
+      <dt>Mates to</dt><dd>${part.mates}</dd>
+      <dt>Build step</dt><dd>${part.step} of 14</dd>
+    </dl>
+    <div class="note"><b>Build note.</b> ${part.note}</div>`;
+}
+
+function buildBom() {
+  const tb = document.getElementById("bom");
+  tb.innerHTML = "";
+  for (const part of PARTS) {
+    const tr = document.createElement("tr");
+    tr.dataset.pn = part.pn;
+    const col = "#" + new THREE.Color(MAT[part.mat]?.c ?? 0x888888).getHexString();
+    tr.innerHTML = `<td><span class="sw" style="background:${col}"></span>${part.pn}</td>
+      <td>${part.name}</td><td class="q">${part.qty}</td>`;
+    tr.addEventListener("click", () => select(part.pn));
+    tb.appendChild(tr);
+  }
+}
+
+function buildLegend() {
+  document.getElementById("legend").innerHTML = Object.values(MAT).map(v =>
+    `<span><span class="sw" style="background:#${new THREE.Color(v.c).getHexString()}"></span>${v.name}</span>`
+  ).join("");
+}
+
+/* =====================================================================
+   STEPS / EXPLODE / SECTION / VIEWS
+   ===================================================================== */
+function setStep(n) {
+  state.step = n;
+  const showPur = document.getElementById("tPur").checked;
+  for (const [, { root, part }] of byPn) {
+    const inStep = n === 0 || part.step <= n;
+    const purchased = part.pn.startsWith("PUR") || part.pn.startsWith("ENC");
+    root.visible = inStep && (showPur || !purchased);
+  }
+  applyHighlight();
+  buildDims(state.sel ? byPn.get(state.sel)?.part : null);
+
+  for (const b of document.querySelectorAll("#stepper button"))
+    b.classList.toggle("on", +b.dataset.step === n);
+  document.getElementById("bAll").classList.toggle("on", n === 0);
+
+  const info = document.getElementById("stepinfo");
+  if (n === 0) {
+    info.innerHTML = `<div class="st">Complete assembly</div>
+      <div class="sn">All 14 steps shown</div>
+      <p>Pick a step number to walk the build in order. Parts appear as they are
+      fitted and the active step is tinted gold. Arrow keys step forward and back.</p>
+      <div class="crit">Full procedure with torque values: assembly_manual.md</div>`;
+  } else {
+    const s = STEPS[n - 1];
+    info.innerHTML = `<div class="st">Step ${n} of 14</div>
+      <div class="sn">${s.t}</div><p>${s.d}</p>
+      <div class="crit">${s.crit}</div>
+      ${s.warn ? `<div class="warn">&#9888; ${s.warn}</div>` : ""}`;
+  }
+  updateHud();
+}
+
+function applyExplode() {
+  const e = state.explode;
+  document.getElementById("explodeV").textContent = `${e} mm`;
+  for (const [, { root, part }] of byPn) {
+    const v = part.ex || [0, 0, 0];
+    root.position.set(v[0] * e, v[1] * e, v[2] * e);
+  }
+  fastGroup.position.set(0, e * 0.4, 0);
+  buildDims(state.sel ? byPn.get(state.sel)?.part : null);
+}
+
+/* Section plane. For an inward normal n, points with n·p + c > 0 are kept,
+   so for each axis-aligned negative normal the constant is simply the
+   plane position in three-space. */
+const SEC = {
+  x: { n: [-1, 0, 0], lo: -300, hi: 300, label: p => `X ${Math.round(p + 300)} mm` },
+  y: { n: [0, 0, -1], lo: -160, hi: 160, label: p => `Y ${Math.round(CL.Y - p)} mm` },
+  z: { n: [0, -1, 0], lo: -22, hi: 250, label: p => `Z ${Math.round(p)} mm` },
+};
+function applySection() {
+  const out = document.getElementById("secposV");
+  if (state.secAxis === "off") {
+    clipPlane.normal.set(-1, 0, 0);
+    clipPlane.constant = 1e6;
+    out.textContent = "\u2014";
+    return;
+  }
+  const s = SEC[state.secAxis];
+  const pos = s.lo + (s.hi - s.lo) * (state.secPos / 100);
+  clipPlane.normal.set(s.n[0], s.n[1], s.n[2]);
+  clipPlane.constant = pos;
+  out.textContent = s.label(pos);
+}
+
+const VIEWS = {
+  iso:   { p: [520, 420, 540],  t: [40, 80, 0],   tag: "ISO" },
+  front: { p: [10, 115, 700],   t: [10, 100, 0],  tag: "FRONT · from \u2212Y" },
+  side:  { p: [560, 130, 0],    t: [40, 100, 0],  tag: "SIDE · from +X" },
+  top:   { p: [20, 720, 2],     t: [20, 0, 0],    tag: "TOP · looking down \u2212Z" },
+  rear:  { p: [-700, 140, -120], t: [0, 100, 0],  tag: "REAR · from \u2212X" },
+  det:   { p: [250, 215, 265],  t: [112, 112, 0], tag: "DETAIL · sample station S5" },
+};
+function setView(v) {
+  state.view = v;
+  const d = VIEWS[v];
+  camera.position.set(d.p[0], d.p[1], d.p[2]);
+  controls.target.set(d.t[0], d.t[1], d.t[2]);
+  controls.update();
+  document.getElementById("viewtag").textContent = d.tag;
+  for (const b of document.querySelectorAll(".vw"))
+    b.classList.toggle("on", b.dataset.v === v);
+}
+
+function updateHud() {
+  const custom = PARTS.filter(p => p.pn.startsWith("RWT")).length;
+  const pur = PARTS.filter(p => p.pn.startsWith("PUR") || p.pn.startsWith("ENC")).length;
+  document.getElementById("hud").innerHTML =
+    `<b>${custom}</b> custom parts &middot; <b>${pur}</b> purchased items &middot;
+     <b>331</b> fasteners &middot; step <b>${state.step || "all"}</b> &middot;
+     section <b>${state.secAxis === "off" ? "off" : state.secAxis.toUpperCase()}</b>`;
+}
+
+/* =====================================================================
+   UI WIRING
+   ===================================================================== */
+function wireUI() {
+  const stepper = document.getElementById("stepper");
+  for (let i = 1; i <= 14; i++) {
+    const b = document.createElement("button");
+    b.textContent = i; b.dataset.step = i;
+    b.title = STEPS[i - 1].t;
+    b.addEventListener("click", () => setStep(i));
+    stepper.appendChild(b);
+  }
+  document.getElementById("bAll").addEventListener("click", () => setStep(0));
+
+  const ex = document.getElementById("explode");
+  const setEx = v => {
+    ex.value = v; state.explode = +v; applyExplode();
+    document.getElementById("bAsm").classList.toggle("on", +v === 0);
+    document.getElementById("bExp").classList.toggle("on", +v > 0);
+  };
+  ex.addEventListener("input", () => setEx(ex.value));
+  document.getElementById("bAsm").addEventListener("click", () => setEx(0));
+  document.getElementById("bExp").addEventListener("click", () => setEx(70));
+  document.getElementById("bSpin").addEventListener("click", e => {
+    state.spin = !state.spin;
+    e.currentTarget.classList.toggle("on", state.spin);
+  });
+
+  for (const b of document.querySelectorAll(".sax"))
+    b.addEventListener("click", () => {
+      state.secAxis = b.dataset.ax;
+      for (const o of document.querySelectorAll(".sax")) o.classList.toggle("on", o === b);
+      applySection(); updateHud();
+    });
+  const sp = document.getElementById("secpos");
+  sp.addEventListener("input", () => { state.secPos = +sp.value; applySection(); });
+
+  for (const b of document.querySelectorAll(".vw"))
+    b.addEventListener("click", () => setView(b.dataset.v));
+
+  const bind = (id, fn) =>
+    document.getElementById(id).addEventListener("change", e => fn(e.target.checked));
+  bind("tFast", v => { fastGroup.visible = v; });
+  bind("tDims", () => buildDims(state.sel ? byPn.get(state.sel)?.part : null));
+  bind("tPn", v => { for (const b of balloons) b.visible = v; });
+  bind("tSta", v => { staGroup.visible = v; });
+  bind("tDatum", v => { datumGroup.visible = v; });
+  bind("tBeam", v => { beamGroup.visible = v; });
+  bind("tPur", () => setStep(state.step));
+  bind("tEdge", v => { group.traverse(o => { if (o.userData.isEdge) o.visible = v; }); });
+
+  addEventListener("keydown", e => {
+    if (e.key === "Escape") select(null);
+    if (e.key === "ArrowRight") setStep(Math.min(14, state.step + 1));
+    if (e.key === "ArrowLeft") setStep(Math.max(0, state.step - 1));
+  });
+}
+
+function resize() {
+  const host = document.getElementById("view");
+  const w = host.clientWidth, h = host.clientHeight;
+  renderer.setSize(w, h);
+  labelRenderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (state.spin) {
+    const a = 0.0030, c = Math.cos(a), s = Math.sin(a);
+    const { x, z } = camera.position;
+    camera.position.x = x * c - z * s;
+    camera.position.z = x * s + z * c;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+}
+
+try { init(); }
+catch (err) {
+  console.error(err);
+  const l = document.getElementById("loading");
+  if (l) l.innerHTML = `<div>Could not start the 3D view.<br /><br />
+    This page loads three.js from unpkg, so it needs an internet connection the
+    first time it runs.<br /><br />
+    <code style="color:#ff7a59">${err.message}</code></div>`;
+}
+</script>
+</body>
+</html>

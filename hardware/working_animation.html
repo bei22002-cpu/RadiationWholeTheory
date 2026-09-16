@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Radiation Whole Theory — Working Animation</title>
+  <style>
+    :root {
+      --bg: #12161a;
+      --paper: #e8e2d4;
+      --ink: #0b1a24;
+      --accent: #c4a35a;
+      --muted: #8a9aa4;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--paper);
+      font-family: "Segoe UI", "IBM Plex Sans", system-ui, sans-serif; overflow: hidden; }
+    #c { display: block; width: 100%; height: 100%; }
+    .hud {
+      position: fixed; left: 1rem; top: 1rem; max-width: 22rem; z-index: 2;
+      background: linear-gradient(165deg, rgba(20,26,32,0.92), rgba(12,16,20,0.88));
+      border: 1px solid rgba(196,163,90,0.4); padding: 0.9rem 1rem;
+      backdrop-filter: blur(10px);
+    }
+    .hud h1 {
+      margin: 0 0 0.35rem; font-size: 1rem; font-weight: 600;
+      color: var(--accent); letter-spacing: 0.02em;
+    }
+    .hud p { margin: 0 0 0.65rem; font-size: 0.8rem; line-height: 1.45; color: var(--muted); }
+    .phase {
+      font-family: Consolas, monospace; font-size: 0.72rem;
+      color: #d8e6ef; letter-spacing: 0.04em; margin-bottom: 0.55rem;
+      min-height: 1.1em;
+    }
+    .bar {
+      height: 4px; background: #2a333c; border-radius: 2px; overflow: hidden; margin-bottom: 0.75rem;
+    }
+    .bar > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #c4a35a, #ff7a28); }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .controls button, .controls a {
+      font: inherit; font-size: 0.72rem; cursor: pointer;
+      border: 1px solid rgba(196,163,90,0.45); background: transparent;
+      color: var(--paper); padding: 0.3rem 0.55rem; text-decoration: none;
+    }
+    .controls button.primary { background: var(--accent); color: var(--ink); border-color: var(--accent); }
+    .legend {
+      position: fixed; right: 1rem; bottom: 1rem; z-index: 2;
+      font-size: 0.7rem; color: var(--muted); line-height: 1.5;
+      background: rgba(12,16,20,0.8); padding: 0.55rem 0.7rem;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .legend span { display: inline-block; width: 10px; height: 10px; margin-right: 0.35rem; vertical-align: middle; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <aside class="hud">
+    <h1>Working cycle animation</h1>
+    <p>Stage 2 bench: solar path focuses on the sample while the heat panel, light plates, and opening fan run the thermal package.</p>
+    <div class="phase" id="phase">Idle</div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="controls">
+      <button type="button" class="primary" id="btnPlay">Pause</button>
+      <button type="button" id="btnReset">Restart</button>
+      <a href="blueprint/blueprint_3d_technical.html">Technical 3D</a>
+      <a href="blueprint/blueprint_sheet.html">Blueprint</a>
+    </div>
+  </aside>
+  <div class="legend">
+    <div><span style="background:#ffcc55"></span>Focused beam / whole</div>
+    <div><span style="background:#ff6a2a"></span>Uniform heat panel field</div>
+    <div><span style="background:#ffe8a0"></span>Light-plate encasement</div>
+    <div><span style="background:#88ccee"></span>Opening fan airflow</div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const canvas = document.getElementById("c");
+    const phaseEl = document.getElementById("phase");
+    const progEl = document.getElementById("prog");
+    const btnPlay = document.getElementById("btnPlay");
+    const btnReset = document.getElementById("btnReset");
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x12161a);
+    scene.fog = new THREE.Fog(0x12161a, 700, 1600);
+
+    const camera = new THREE.PerspectiveCamera(42, 2, 1, 4000);
+    camera.position.set(280, 260, 520);
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.target.set(310, 95, 150);
+    controls.enableDamping = true;
+
+    scene.add(new THREE.HemisphereLight(0xdde4ee, 0x1a2228, 0.85));
+    const key = new THREE.DirectionalLight(0xfff2d6, 1.1);
+    key.position.set(180, 420, 260);
+    key.castShadow = true;
+    scene.add(key);
+
+    const BENCH_L = 600, BENCH_W = 300, BENCH_T = 20, BEAM_Y = 100, MID = 150;
+
+    const mats = {
+      board: new THREE.MeshStandardMaterial({ color: 0x2c3238, metalness: 0.4, roughness: 0.65 }),
+      metal: new THREE.MeshStandardMaterial({ color: 0x8a9098, metalness: 0.7, roughness: 0.35 }),
+      dark: new THREE.MeshStandardMaterial({ color: 0x1c1e22, metalness: 0.45, roughness: 0.5 }),
+      housing: new THREE.MeshStandardMaterial({ color: 0xb8b0a4, metalness: 0.25, roughness: 0.55 }),
+      gold: new THREE.MeshStandardMaterial({ color: 0xc4a35a, metalness: 0.65, roughness: 0.3 }),
+      optics: new THREE.MeshPhysicalMaterial({
+        color: 0xf0c56a, metalness: 0, roughness: 0.12, transmission: 0.55,
+        transparent: true, opacity: 0.8, thickness: 2,
+      }),
+      thermal: new THREE.MeshStandardMaterial({
+        color: 0xc45c2a, metalness: 0.3, roughness: 0.4,
+        emissive: 0xff5511, emissiveIntensity: 0.2,
+      }),
+      plate: new THREE.MeshStandardMaterial({
+        color: 0xf5f0e0, metalness: 0.2, roughness: 0.35,
+        emissive: 0xffe8a0, emissiveIntensity: 0.25,
+      }),
+      sample: new THREE.MeshStandardMaterial({ color: 0x3d7a5a, metalness: 0.3, roughness: 0.45 }),
+      dump: new THREE.MeshStandardMaterial({ color: 0x0a0a0b, metalness: 0.1, roughness: 0.9 }),
+      beam: new THREE.MeshBasicMaterial({ color: 0xffcc55, transparent: true, opacity: 0.0, depthWrite: false }),
+      focus: new THREE.MeshBasicMaterial({ color: 0xff9933, transparent: true, opacity: 0.0, depthWrite: false }),
+      heat: new THREE.MeshBasicMaterial({ color: 0xff6a2a, transparent: true, opacity: 0.0, depthWrite: false }),
+      air: new THREE.MeshBasicMaterial({ color: 0x88ccee, transparent: true, opacity: 0.0, depthWrite: false }),
+      cell: new THREE.MeshStandardMaterial({
+        color: 0x7ec8a0, metalness: 0.1, roughness: 0.5,
+        emissive: 0x225533, emissiveIntensity: 0.15,
+      }),
+    };
+
+    function add(geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      scene.add(m);
+      return m;
+    }
+
+    // --- Static structure ---
+    add(new THREE.BoxGeometry(BENCH_L, BENCH_T, BENCH_W), mats.board, BENCH_L / 2, BENCH_T / 2, MID);
+    add(new THREE.BoxGeometry(80, 100, 120), mats.housing, 60, BEAM_Y, MID);
+    add(new THREE.CylinderGeometry(20, 20, 15, 24), mats.gold, 105, BEAM_Y, MID, 0, 0, Math.PI / 2);
+    add(new THREE.BoxGeometry(16, 80, 80), mats.dark, 130, BEAM_Y, MID);
+    const ndWheel = add(new THREE.CylinderGeometry(35, 35, 6, 32), mats.dark, 130, BEAM_Y, MID, 0, 0, Math.PI / 2);
+    add(new THREE.CylinderGeometry(6, 6, BEAM_Y - BENCH_T - 6, 16), mats.metal, 220, (BEAM_Y + BENCH_T) / 2, MID);
+    add(new THREE.CylinderGeometry(34, 34, 4, 32), mats.optics, 220, BEAM_Y, MID);
+    add(new THREE.CylinderGeometry(6, 6, BEAM_Y - BENCH_T - 14, 16), mats.metal, 340, (BEAM_Y + BENCH_T) / 2 - 4, MID);
+    add(new THREE.CylinderGeometry(14, 14, 45, 24), mats.dark, 340, BEAM_Y, MID, 0, 0, Math.PI / 2);
+    add(new THREE.CylinderGeometry(8, 8, 8, 20), mats.optics, 358, BEAM_Y, MID, 0, 0, Math.PI / 2);
+    add(new THREE.BoxGeometry(70, 12, 70), mats.metal, 410, BEAM_Y - 20, MID);
+    add(new THREE.CylinderGeometry(8, 8, BEAM_Y - 35 - BENCH_T, 16), mats.metal, 410, (BEAM_Y - 20 + BENCH_T) / 2, MID);
+    const dish = add(new THREE.CylinderGeometry(17.5, 17.5, 8, 32), mats.sample, 410, BEAM_Y - 6, MID);
+    add(new THREE.BoxGeometry(80, 10, 80), mats.thermal, 410, BEAM_Y + 55, MID);
+    add(new THREE.CylinderGeometry(7, 7, BEAM_Y + 50 - BENCH_T, 16), mats.metal, 410, (BEAM_Y + 50 + BENCH_T) / 2, MID + 55);
+    add(new THREE.BoxGeometry(12, 8, 55), mats.metal, 410, BEAM_Y + 51, MID + 27);
+
+    const CLEAR = 46;
+    const plateA = add(new THREE.BoxGeometry(88, 94, 4), mats.plate, 410, BEAM_Y + 5, MID - CLEAR);
+    const plateB = add(new THREE.BoxGeometry(88, 94, 4), mats.plate, 410, BEAM_Y + 5, MID + CLEAR);
+
+    const fanGroup = new THREE.Group();
+    fanGroup.position.set(410, BEAM_Y + 8, MID - CLEAR - 6);
+    const shroud = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 10, 24, 1, true), mats.metal);
+    shroud.rotation.x = Math.PI / 2;
+    fanGroup.add(shroud);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 6, 12), mats.dark);
+    hub.rotation.x = Math.PI / 2;
+    fanGroup.add(hub);
+    for (let i = 0; i < 6; i++) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(12, 5, 1.2), mats.metal);
+      blade.position.x = 8;
+      const pivot = new THREE.Group();
+      pivot.rotation.z = (i / 6) * Math.PI * 2;
+      pivot.add(blade);
+      fanGroup.add(pivot);
+    }
+    scene.add(fanGroup);
+
+    add(new THREE.BoxGeometry(40, 50, 40), mats.dump, 500, BEAM_Y, MID);
+    add(new THREE.CylinderGeometry(6, 6, BEAM_Y - 25 - BENCH_T, 12), mats.metal, 500, (BEAM_Y - 10 + BENCH_T) / 2, MID);
+
+    // Target cell (schematic)
+    const cell = add(new THREE.SphereGeometry(4.5, 20, 16), mats.cell, 410, BEAM_Y - 2, MID);
+    cell.scale.set(1.2, 0.7, 1);
+
+    // --- Animated effects ---
+    function cone(x0, r0, x1, r1, mat) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, x1 - x0, 28, 1, true), mat);
+      m.position.set((x0 + x1) / 2, BEAM_Y, MID);
+      m.rotation.z = Math.PI / 2;
+      scene.add(m);
+      return m;
+    }
+    const beamWide = cone(110, 18, 220, 30, mats.beam);
+    const beamFocus1 = cone(228, 28, 340, 8, mats.beam);
+    const beamFocus2 = cone(355, 6, 408, 0.6, mats.focus);
+    const spark = add(new THREE.SphereGeometry(2.4, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffee88, transparent: true, opacity: 0 }), 410, BEAM_Y - 2, MID);
+
+    const heatVol = add(new THREE.BoxGeometry(72, 70, CLEAR * 2 - 8), mats.heat, 410, BEAM_Y + 10, MID);
+    const heatRays = [];
+    for (let i = 0; i < 16; i++) {
+      const ix = (i % 4) - 1.5;
+      const iz = Math.floor(i / 4) - 1.5;
+      const ray = add(
+        new THREE.BoxGeometry(8, 48, 1.2),
+        mats.heat.clone(),
+        410 + ix * 16, BEAM_Y + 28, MID + iz * 16
+      );
+      heatRays.push(ray);
+    }
+
+    // Air particles from fan
+    const airParticles = [];
+    for (let i = 0; i < 40; i++) {
+      const p = add(
+        new THREE.SphereGeometry(1.1, 6, 6),
+        mats.air.clone(),
+        410, BEAM_Y + 8, MID - CLEAR - 6
+      );
+      p.userData.t0 = Math.random();
+      airParticles.push(p);
+    }
+
+    // Residual beam to dump
+    const dumpBeam = cone(420, 1.5, 485, 8, mats.beam.clone());
+
+    // Ground shadow
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(2000, 2000),
+      new THREE.ShadowMaterial({ opacity: 0.3 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // --- Animation state machine ---
+    // Cycle ~14s: arm → focus → heat → fan → dissipate → cool → loop
+    const CYCLE = 14;
+    let playing = true;
+    let tAnim = 0;
+
+    const phases = [
+      { t: 0.0, name: "1 · Source arm — simulator + ND path open" },
+      { t: 0.12, name: "2 · Beam through Fresnel → secondary focus" },
+      { t: 0.28, name: "3 · Radiation whole at sample (focused spot)" },
+      { t: 0.42, name: "4 · Heat panel ON — uniform field between light plates" },
+      { t: 0.58, name: "5 · Opening fan moves air through enclosure" },
+      { t: 0.72, name: "6 · Target response — cell stress / dissipation cue" },
+      { t: 0.86, name: "7 · Residual into dump · cool-down" },
+      { t: 1.0, name: "Loop" },
+    ];
+
+    function phaseName(u) {
+      let name = phases[0].name;
+      for (const p of phases) if (u >= p.t) name = p.name;
+      return name;
+    }
+
+    function smoothstep(a, b, x) {
+      const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function setOpacity(mat, o) {
+      mat.opacity = Math.max(0, Math.min(1, o));
+      mat.visible = o > 0.01;
+    }
+
+    btnPlay.addEventListener("click", () => {
+      playing = !playing;
+      btnPlay.textContent = playing ? "Pause" : "Play";
+    });
+    btnReset.addEventListener("click", () => {
+      tAnim = 0;
+      playing = true;
+      btnPlay.textContent = "Pause";
+    });
+
+    function resize() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (playing) tAnim = (tAnim + dt) % CYCLE;
+      const u = tAnim / CYCLE;
+      progEl.style.width = `${(u * 100).toFixed(1)}%`;
+      phaseEl.textContent = phaseName(u);
+
+      // ND wheel spin when path open
+      ndWheel.rotation.x += (u > 0.05 && u < 0.9 ? 0.04 : 0.005);
+
+      // Beam appear / intensify
+      const beamOn = smoothstep(0.08, 0.22, u) * (1 - smoothstep(0.88, 0.98, u));
+      setOpacity(mats.beam, 0.08 + 0.2 * beamOn);
+      setOpacity(mats.focus, 0.12 + 0.28 * beamOn * smoothstep(0.2, 0.35, u));
+      setOpacity(dumpBeam.material, 0.04 + 0.1 * beamOn * smoothstep(0.3, 0.45, u));
+      spark.material.opacity = 0.3 + 0.7 * beamOn * smoothstep(0.25, 0.4, u);
+      spark.scale.setScalar(0.8 + 0.6 * Math.sin(now / 120) * beamOn);
+
+      // Heat panel
+      const heatOn = smoothstep(0.38, 0.5, u) * (1 - smoothstep(0.82, 0.95, u));
+      mats.thermal.emissiveIntensity = 0.15 + 0.9 * heatOn;
+      setOpacity(mats.heat, 0.04 + 0.14 * heatOn);
+      heatRays.forEach((r, i) => {
+        setOpacity(r.material, 0.05 + 0.2 * heatOn * (0.6 + 0.4 * Math.sin(now / 200 + i)));
+      });
+      mats.plate.emissiveIntensity = 0.15 + 0.55 * heatOn;
+      plateA.material.emissiveIntensity = mats.plate.emissiveIntensity;
+      plateB.material.emissiveIntensity = mats.plate.emissiveIntensity;
+
+      // Fan
+      const fanOn = smoothstep(0.52, 0.6, u) * (1 - smoothstep(0.9, 0.99, u));
+      fanGroup.rotation.z += 0.05 + 0.35 * fanOn;
+      airParticles.forEach((p, i) => {
+        const local = (u * 3 + p.userData.t0 + i * 0.02) % 1;
+        const flow = fanOn * smoothstep(0, 0.15, local) * (1 - smoothstep(0.7, 1, local));
+        p.position.set(
+          410 + Math.sin(i * 1.7) * 8 * local,
+          BEAM_Y + 8 + local * 25 + Math.sin(now / 300 + i) * 2,
+          MID - CLEAR - 6 + local * (CLEAR + 20)
+        );
+        setOpacity(p.material, 0.35 * flow);
+      });
+
+      // Cell dissipation cue
+      const hit = smoothstep(0.3, 0.45, u) * smoothstep(0.55, 0.75, u);
+      const dissipate = smoothstep(0.68, 0.8, u);
+      cell.material.emissiveIntensity = 0.1 + 0.8 * hit;
+      cell.material.color.setRGB(
+        0.45 + 0.4 * dissipate,
+        0.75 - 0.45 * dissipate,
+        0.55 - 0.35 * dissipate
+      );
+      cell.scale.set(
+        1.2 * (1 - 0.35 * dissipate),
+        0.7 * (1 - 0.5 * dissipate),
+        1 * (1 - 0.35 * dissipate)
+      );
+      cell.material.opacity = 1 - 0.55 * dissipate;
+      cell.material.transparent = dissipate > 0.05;
+
+      // Camera slow orbit
+      if (playing) {
+        const ang = now / 18000;
+        camera.position.x = 310 + Math.cos(ang) * 420;
+        camera.position.z = 150 + Math.sin(ang) * 420;
+        camera.position.y = 220 + Math.sin(ang * 0.7) * 40;
+        controls.target.set(360, 95, MID);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

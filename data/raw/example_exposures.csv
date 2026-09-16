@@ -1,0 +1,10 @@
+exposure_id,arm,session,cell_id,targeted_dead_t1h,neighbor_dead_frac_t1h,fluence_j_cm2,total_energy_j,fwhm_um,notes
+E001,focused,S1,C01,1,0.1,25.0,0.002,30,example synthetic
+E002,focused,S1,C02,1,0.0,25.0,0.002,30,example synthetic
+E003,focused,S1,C03,0,0.0,25.0,0.002,30,example synthetic
+E004,defocus,S1,C04,0,0.2,5.0,0.002,150,example synthetic
+E005,defocus,S1,C05,1,0.3,5.0,0.002,150,example synthetic
+E006,defocus,S1,C06,0,0.1,5.0,0.002,150,example synthetic
+E007,sham,S1,C07,0,0.0,0.0,0.0,30,example synthetic
+E008,sham,S1,C08,0,0.0,0.0,0.0,30,example synthetic
+E009,sham,S1,C09,0,0.05,0.0,0.0,30,example synthetic

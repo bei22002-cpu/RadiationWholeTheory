@@ -1,0 +1,26 @@
+item,size,length_mm,type,grade_material,qty,torque_Nm,location,mates,notes
+F-01,M6,16,SHCS socket head cap,A2-70 stainless,28,8.0,Breadboard M6 grid,All post holders / brackets / stage adapter to RWT-100,Use with F-20 washer. Do not exceed 8.0 Nm into anodised board threads.
+F-02,M6,20,SHCS socket head cap,A2-70 stainless,8,8.0,Beam dump base and post block,RWT-107 to RWT-117; RWT-117 to board,Longer to pass through 8mm bracket plus washer.
+F-03,M6,25,SHCS socket head cap,A2-70 stainless,8,8.0,Light plate risers,RWT-105 to board through 12mm slot,Slotted joint - torque only after parallelism set in step 7.
+F-04,M5,12,BHCS button head,A2-70 stainless,16,4.5,Enclosure T-slot,RWT-109 / RWT-115 to MAT-8 extrusion,Use T-slot nuts F-24. Button head clears panel.
+F-05,M4,10,SHCS socket head cap,A2-70 stainless,12,2.4,Optical stack plate,Iris / shutter / ND to RWT-110,Three-element stack on 25mm spacing.
+F-06,M4,12,SHCS socket head cap,A2-70 stainless,8,2.4,XY stage interface,Purchased XY stage to RWT-113,Check stage thread depth before torque - do not bottom out.
+F-07,M4,16,SHCS socket head cap,A2-70 stainless,8,2.4,Light plate frame to riser,RWT-103 / RWT-104 to RWT-105,Passes through 6mm frame into 8mm bracket.
+F-08,M4,20,SHCS socket head cap,A2-70 stainless,4,2.4,Heat panel boom,RWT-101 to RWT-102,Use with F-22 PTFE isolator washer - MANDATORY for thermal isolation.
+F-09,M3,8,SHCS socket head cap,A2-70 stainless,16,1.0,Heat panel emitter cells,16x IR emitter to RWT-101,One per cell. Torque evenly in cross pattern to avoid chassis bow.
+F-10,M3,10,SHCS socket head cap,A2-70 stainless,12,1.0,Light plate retainers,Glass diffuser retainer clips to RWT-103 / RWT-104,Do not overtighten - will crack MAT-5 borosilicate.
+F-11,M3,12,SHCS socket head cap,A2-70 stainless,8,1.0,Fan and adapter ring,40mm fan to RWT-106; RWT-106 to RWT-104,Fan screws pass through 8mm ring into fan frame.
+F-12,M3,16,SHCS socket head cap,A2-70 stainless,6,1.0,Dish holder and TC mast,RWT-108 to RWT-113; TC clamps to RWT-118,
+F-13,M8,30,SHCS clamp screw,A2-70 stainless,1,12.0,Dump post clamp,RWT-117 clamp on 25mm post,Clamp screw only - not a structural bolt.
+F-14,M84x1.0,--,Retainer ring machined,Aluminium 6061-T6 black anodised,1,hand tight,Fresnel cell retainer,Retains the OD 76.0 Fresnel in RWT-111,Part RWT-111-R. Hand tight plus 1/8 turn. NEVER torque against glass.
+F-15,M14x0.5,--,Retainer ring machined,Aluminium 6061-T6 black anodised,1,hand tight,Condenser cell retainer,Retains Ø12 aspheric in RWT-112,Part RWT-112-R. Hand tight only.
+F-16,4.00 h6,12,Dowel pin,Hardened steel ground,6,--,Board datum targets,Datum A/B/C establishment in RWT-100,Press fit into H7 board holes. Establishes repeatable datums - fit FIRST.
+F-17,4.00 h6,10,Dowel pin,Hardened steel ground,8,--,Part relocation,RWT-101 / 103 / 104 / 107 / 110 / 113,Press fit. Allows parts to be removed and replaced without re-alignment.
+F-18,4.00 h6,16,Dowel pin,Hardened steel ground,2,--,Dump body to post block,RWT-107 to RWT-117,Takes shear so M6 bolts see tension only.
+F-19,M6,--,Washer flat DIN 125,A2 stainless,44,--,All M6 joints,--,Distributes load on anodised surfaces.
+F-20,M6,--,Washer spring split,A2 stainless,28,--,Board grid joints,--,Prevents loosening under thermal cycling.
+F-21,M4,--,Washer flat DIN 125,A2 stainless,32,--,All M4 joints,--,
+F-22,M4,--,Isolator washer 1mm,MAT-6 PTFE,8,--,Heat panel boom joint,RWT-101 to RWT-102,MANDATORY. Prevents panel heat conducting into optical posts and drifting alignment.
+F-23,M3,--,Washer flat DIN 125,A2 stainless,42,--,All M3 joints,--,
+F-24,M5,--,T-slot nut for 20x20,Zinc plated steel,16,--,Enclosure extrusion,MAT-8 rails,Drop-in or slide-in type both acceptable.
+F-25,M6,--,Hex nut DIN 934,A2 stainless,8,8.0,Slotted riser joints,RWT-105 underside where board thread not used,Only where a through-bolt is used instead of a board tap.

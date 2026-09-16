@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Puzzle Assembly — RWT-OB-001</title>
+  <style>
+    :root {
+      --ink: #0b1a24; --paper: #f3efe4; --accent: #8b1e1e; --muted: #5a6a72;
+      --ok: #2f6b55; --key: #c45c2a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #1a2024; color: var(--paper);
+      font-family: "IBM Plex Mono", Consolas, monospace; }
+    .layout { display: grid; grid-template-columns: 280px 1fr; height: 100%; }
+    aside {
+      background: var(--paper); color: var(--ink); border-right: 2px solid var(--ink);
+      display: flex; flex-direction: column; min-height: 0;
+    }
+    aside h1 {
+      margin: 0; padding: 0.65rem 0.75rem; font-size: 0.85rem;
+      letter-spacing: 0.04em; text-transform: uppercase; border-bottom: 1px solid #1a3a4a;
+    }
+    .meta { padding: 0.45rem 0.75rem; font-size: 0.65rem; color: var(--muted); line-height: 1.4;
+      border-bottom: 1px solid #d0c8b4; }
+    .steps { overflow: auto; flex: 1; }
+    .step {
+      display: grid; grid-template-columns: 28px 1fr; gap: 0.4rem;
+      padding: 0.5rem 0.7rem; border-bottom: 1px solid #d8d0bc; cursor: pointer;
+      font-size: 0.68rem; line-height: 1.35;
+    }
+    .step:hover, .step.on { background: #e4dcc8; }
+    .step .n {
+      width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff;
+      display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.65rem;
+    }
+    .step.on .n { background: var(--accent); }
+    .step .key { color: var(--key); font-weight: 700; font-size: 0.62rem; }
+    .actions {
+      padding: 0.55rem 0.7rem; border-top: 1px solid #1a3a4a; display: flex; flex-wrap: wrap; gap: 0.35rem;
+    }
+    .actions button, .actions a {
+      font: inherit; font-size: 0.65rem; cursor: pointer; text-decoration: none;
+      border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 0.3rem 0.5rem;
+    }
+    .actions a { background: transparent; color: var(--ink); }
+    #c { display: block; width: 100%; height: 100%; }
+    .hud {
+      position: absolute; left: 300px; top: 0.75rem; right: 0.75rem; pointer-events: none;
+      font-size: 0.72rem; color: #d8e0e6;
+    }
+    .hud strong { color: #c4a35a; }
+    .legend {
+      position: absolute; right: 0.75rem; bottom: 0.75rem;
+      background: rgba(11,26,36,0.85); padding: 0.5rem 0.65rem; font-size: 0.62rem; line-height: 1.45;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    main { position: relative; min-height: 0; }
+    @media (max-width: 800px) {
+      .layout { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; }
+      .hud { left: 0.75rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <h1>Puzzle assemble</h1>
+      <div class="meta">
+        Each piece seats only at its blueprint station via keyed pegs.
+        Follow steps 1→14 (same order as WORKING_BLUEPRINT).
+      </div>
+      <div class="steps" id="steps"></div>
+      <div class="actions">
+        <button type="button" id="btnPlay">Play assemble</button>
+        <button type="button" id="btnExplode">Explode</button>
+        <a href="../blueprint/blueprint_sheet.html">Blueprint sheet</a>
+        <a href="PUZZLE_ASSEMBLY.md">Key map</a>
+      </div>
+    </aside>
+    <main>
+      <canvas id="c"></canvas>
+      <div class="hud" id="hud"><strong>Step 0</strong> — Exploded kit</div>
+      <div class="legend">
+        Gold glow = active piece · Orange = key / mate interface<br />
+        Drag to orbit · Scroll zoom · Steps click to jump
+      </div>
+    </main>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const STEPS = [
+      { id: 1, balloon: 1, name: "Breadboard (base)", key: "SOCKETS", type: "STRUCTURE", color: 0x4a5560 },
+      { id: 2, balloon: 13, name: "Enclosure rails", key: "CORNER CLIPS", type: "STRUCTURE", color: 0x5a6570 },
+      { id: 3, balloon: 2, name: "Solar simulator", key: "PEG S1 → X60", type: "SOURCE", color: 0xb0892e },
+      { id: 4, balloon: 3, name: "Shutter / ND", key: "PEG S2 → X130", type: "SOURCE", color: 0xc49a3c },
+      { id: 5, balloon: 4, name: "Fresnel + post", key: "PEG S3 → X220", type: "OPTICS", color: 0x2a7a9a },
+      { id: 6, balloon: 5, name: "Objective + post", key: "PEG S4 → X340", type: "OPTICS", color: 0x3a8aaa },
+      { id: 7, balloon: 6, name: "XY stage", key: "PEG S5 → X410", type: "SAMPLE", color: 0x3d7a5a },
+      { id: 8, balloon: 7, name: "Optical dish", key: "BAYONET → stage", type: "SAMPLE", color: 0x4d9a6a },
+      { id: 9, balloon: 9, name: "Light plate −Y", key: "S5bL + dovetail", type: "THERMAL", color: 0xc45c2a },
+      { id: 10, balloon: 9, name: "Light plate +Y", key: "S5bR + dovetail", type: "THERMAL", color: 0xd46c3a },
+      { id: 11, balloon: 10, name: "Opening fan", key: "FLANGE S5c → plate L", type: "THERMAL", color: 0xe07a40 },
+      { id: 12, balloon: 8, name: "Heat panel", key: "PEG S5a → (410,205)", type: "THERMAL", color: 0xff5511 },
+      { id: 13, balloon: 11, name: "Beam dump", key: "PEG S6 → X500", type: "SAFETY", color: 0x2a2a2e },
+      { id: 14, balloon: 12, name: "Power meter", key: "PEG M1 → (410,40)", type: "METROLOGY", color: 0x2f6b55 },
+    ];
+
+    const MID = 150, BEAM_Y = 100, T = 20;
+
+    const canvas = document.getElementById("c");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1a2024);
+    const camera = new THREE.PerspectiveCamera(42, 1, 1, 4000);
+    camera.position.set(420, 320, 580);
+    const controls = new OrbitControls(camera, canvas);
+    controls.target.set(300, 90, MID);
+    controls.enableDamping = true;
+    scene.add(new THREE.HemisphereLight(0xe8eef4, 0x222830, 1));
+    const keyL = new THREE.DirectionalLight(0xfff5e6, 1.05);
+    keyL.position.set(200, 400, 280);
+    scene.add(keyL);
+
+    function mesh(geo, color, x, y, z) {
+      const m = new THREE.Mesh(
+        geo,
+        new THREE.MeshStandardMaterial({
+          color, metalness: 0.35, roughness: 0.45,
+          emissive: color, emissiveIntensity: 0,
+        })
+      );
+      m.position.set(x, y, z);
+      // edge
+      m.add(new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({ color: 0x0b1a24, transparent: true, opacity: 0.45 })
+      ));
+      scene.add(m);
+      return m;
+    }
+
+    // Peg marker (orange) at seat
+    function pegMarker(x, y, z) {
+      const g = new THREE.Group();
+      const peg = new THREE.Mesh(
+        new THREE.CylinderGeometry(7, 7, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0xc45c2a, emissive: 0xff6622, emissiveIntensity: 0.35 })
+      );
+      peg.position.y = 4;
+      g.add(peg);
+      g.position.set(x, y, z);
+      scene.add(g);
+      return g;
+    }
+
+    const pieces = {};
+
+    // 1 board
+    pieces[1] = {
+      mesh: mesh(new THREE.BoxGeometry(600, 20, 300), 0x4a5560, 300, 10, MID),
+      home: new THREE.Vector3(300, 10, MID),
+      explode: new THREE.Vector3(300, -80, MID),
+    };
+    // sockets visible on board
+    [[60, MID], [130, MID], [220, MID], [340, MID], [410, MID], [500, MID], [410, 40], [410, 205]].forEach(([x, z]) => {
+      pegMarker(x, 20, z);
+    });
+
+    // 2 rails
+    pieces[2] = {
+      mesh: (() => {
+        const g = new THREE.Group();
+        for (const z of [12, 288]) {
+          const r = new THREE.Mesh(
+            new THREE.BoxGeometry(580, 6, 6),
+            new THREE.MeshStandardMaterial({ color: 0x5a6570, metalness: 0.6, roughness: 0.35, emissive: 0x5a6570, emissiveIntensity: 0 })
+          );
+          r.position.set(300, T + 160, z);
+          g.add(r);
+          const p1 = r.clone(); p1.geometry = new THREE.BoxGeometry(6, 160, 6); p1.position.set(20, T + 80, z); g.add(p1);
+          const p2 = r.clone(); p2.geometry = new THREE.BoxGeometry(6, 160, 6); p2.position.set(580, T + 80, z); g.add(p2);
+        }
+        scene.add(g);
+        return g;
+      })(),
+      home: new THREE.Vector3(0, 0, 0),
+      explode: new THREE.Vector3(0, 120, 0),
+      isGroup: true,
+    };
+
+    pieces[3] = {
+      mesh: mesh(new THREE.BoxGeometry(80, 100, 120), 0xb0892e, 60, BEAM_Y, MID),
+      home: new THREE.Vector3(60, BEAM_Y, MID),
+      explode: new THREE.Vector3(-40, 220, MID - 120),
+    };
+    pieces[4] = {
+      mesh: mesh(new THREE.BoxGeometry(16, 80, 80), 0xc49a3c, 130, BEAM_Y, MID),
+      home: new THREE.Vector3(130, BEAM_Y, MID),
+      explode: new THREE.Vector3(100, 240, MID + 140),
+    };
+    pieces[5] = {
+      mesh: mesh(new THREE.CylinderGeometry(34, 34, 8, 28), 0x2a7a9a, 220, BEAM_Y, MID),
+      home: new THREE.Vector3(220, BEAM_Y, MID),
+      explode: new THREE.Vector3(200, 260, MID - 150),
+    };
+    const frPost = mesh(new THREE.CylinderGeometry(6, 6, 80, 12), 0x2a7a9a, 220, 60, MID);
+    pieces[5].extra = frPost;
+
+    pieces[6] = {
+      mesh: mesh(new THREE.CylinderGeometry(14, 14, 45, 20), 0x3a8aaa, 340, BEAM_Y, MID),
+      home: new THREE.Vector3(340, BEAM_Y, MID),
+      explode: new THREE.Vector3(360, 250, MID + 160),
+    };
+    pieces[6].mesh.rotation.z = Math.PI / 2;
+
+    pieces[7] = {
+      mesh: mesh(new THREE.BoxGeometry(70, 12, 70), 0x3d7a5a, 410, BEAM_Y - 20, MID),
+      home: new THREE.Vector3(410, BEAM_Y - 20, MID),
+      explode: new THREE.Vector3(520, 200, MID - 130),
+    };
+    pieces[8] = {
+      mesh: mesh(new THREE.CylinderGeometry(17, 17, 8, 24), 0x4d9a6a, 410, BEAM_Y - 4, MID),
+      home: new THREE.Vector3(410, BEAM_Y - 4, MID),
+      explode: new THREE.Vector3(560, 180, MID + 80),
+    };
+    pieces[9] = {
+      mesh: mesh(new THREE.BoxGeometry(88, 94, 4), 0xc45c2a, 410, BEAM_Y + 5, MID - 46),
+      home: new THREE.Vector3(410, BEAM_Y + 5, MID - 46),
+      explode: new THREE.Vector3(410, 180, MID - 200),
+    };
+    pieces[10] = {
+      mesh: mesh(new THREE.BoxGeometry(88, 94, 4), 0xd46c3a, 410, BEAM_Y + 5, MID + 46),
+      home: new THREE.Vector3(410, BEAM_Y + 5, MID + 46),
+      explode: new THREE.Vector3(410, 180, MID + 200),
+    };
+    pieces[11] = {
+      mesh: mesh(new THREE.CylinderGeometry(18, 18, 12, 20), 0xe07a40, 410, BEAM_Y + 8, MID - 52),
+      home: new THREE.Vector3(410, BEAM_Y + 8, MID - 52),
+      explode: new THREE.Vector3(300, 160, MID - 220),
+    };
+    pieces[11].mesh.rotation.x = Math.PI / 2;
+
+    pieces[12] = {
+      mesh: mesh(new THREE.BoxGeometry(80, 10, 80), 0xff5511, 410, BEAM_Y + 55, MID),
+      home: new THREE.Vector3(410, BEAM_Y + 55, MID),
+      explode: new THREE.Vector3(410, 320, MID),
+    };
+    pieces[13] = {
+      mesh: mesh(new THREE.BoxGeometry(40, 50, 40), 0x2a2a2e, 500, BEAM_Y, MID),
+      home: new THREE.Vector3(500, BEAM_Y, MID),
+      explode: new THREE.Vector3(620, 200, MID + 100),
+    };
+    pieces[14] = {
+      mesh: mesh(new THREE.BoxGeometry(50, 25, 70), 0x2f6b55, 410, T + 12, 55),
+      home: new THREE.Vector3(410, T + 12, 55),
+      explode: new THREE.Vector3(480, 140, -40),
+    };
+
+    // UI steps
+    const stepsEl = document.getElementById("steps");
+    const hud = document.getElementById("hud");
+    STEPS.forEach((s) => {
+      const el = document.createElement("div");
+      el.className = "step";
+      el.dataset.id = s.id;
+      el.innerHTML = `
+        <div class="n">${s.id}</div>
+        <div>
+          <div><b>#${s.balloon}</b> ${s.name}</div>
+          <div class="key">${s.key}</div>
+          <div style="opacity:.75">${s.type}</div>
+        </div>`;
+      el.addEventListener("click", () => jumpTo(s.id));
+      stepsEl.appendChild(el);
+    });
+
+    let assembleT = 0; // 0 = exploded, 1 = fully assembled
+    let playing = false;
+    let focusStep = 0;
+    const tmp = new THREE.Vector3();
+
+    function setGlow(stepId) {
+      Object.entries(pieces).forEach(([id, p]) => {
+        const on = Number(id) === stepId;
+        const mats = [];
+        if (p.mesh.isGroup) p.mesh.traverse((c) => { if (c.isMesh && c.material && c.material.emissive) mats.push(c.material); });
+        else if (p.mesh.material && p.mesh.material.emissive) mats.push(p.mesh.material);
+        if (p.extra && p.extra.material) mats.push(p.extra.material);
+        mats.forEach((m) => { m.emissiveIntensity = on ? 0.55 : 0; });
+      });
+      document.querySelectorAll(".step").forEach((el) => {
+        el.classList.toggle("on", Number(el.dataset.id) === stepId);
+      });
+      const s = STEPS.find((x) => x.id === stepId);
+      if (s) hud.innerHTML = `<strong>Step ${s.id}</strong> — #${s.balloon} ${s.name} · key <strong>${s.key}</strong>`;
+      else hud.innerHTML = `<strong>Exploded</strong> — click Play or a step`;
+    }
+
+    function piecePos(p, t) {
+      // t: 0 explode, 1 home; groups use explode as offset
+      if (p.isGroup) {
+        p.mesh.position.lerpVectors(p.explode, p.home, t);
+        return;
+      }
+      tmp.lerpVectors(p.explode, p.home, t);
+      p.mesh.position.copy(tmp);
+      if (p.extra) {
+        // fresnel post stays under lens when assembled
+        p.extra.position.set(220, 20 + 40 * t, MID);
+        p.extra.visible = t > 0.15;
+      }
+    }
+
+    function applyAssemble(t) {
+      assembleT = t;
+      // stagger: piece i starts when global t crosses (i-1)/14
+      Object.entries(pieces).forEach(([id, p]) => {
+        const i = Number(id);
+        const start = (i - 1) / 14;
+        const end = i / 14;
+        const local = Math.max(0, Math.min(1, (t - start) / (end - start + 1e-6)));
+        const s = local * local * (3 - 2 * local);
+        piecePos(p, s);
+        if (t >= start && t < end + 0.02) focusStep = i;
+      });
+      setGlow(focusStep || 0);
+    }
+
+    function jumpTo(stepId) {
+      playing = false;
+      document.getElementById("btnPlay").textContent = "Play assemble";
+      const t = stepId / 14;
+      applyAssemble(t);
+      focusStep = stepId;
+      setGlow(stepId);
+    }
+
+    document.getElementById("btnExplode").addEventListener("click", () => {
+      playing = false;
+      document.getElementById("btnPlay").textContent = "Play assemble";
+      applyAssemble(0);
+      focusStep = 0;
+      setGlow(0);
+      hud.innerHTML = `<strong>Exploded kit</strong> — all pieces free; keys shown as orange sockets on board`;
+    });
+
+    document.getElementById("btnPlay").addEventListener("click", () => {
+      playing = !playing;
+      document.getElementById("btnPlay").textContent = playing ? "Pause" : "Play assemble";
+      if (playing && assembleT >= 0.999) applyAssemble(0);
+    });
+
+    applyAssemble(0);
+
+    function resize() {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    let last = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (playing) {
+        assembleT = Math.min(1, assembleT + dt / 18);
+        applyAssemble(assembleT);
+        if (assembleT >= 1) {
+          playing = false;
+          document.getElementById("btnPlay").textContent = "Play assemble";
+          hud.innerHTML = `<strong>Assembled</strong> — structure complete per blueprint stations`;
+        }
+      }
+      controls.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
