@@ -1,3 +1,4 @@
+# Copyright (c) 2026 John Beimfohr. All rights reserved.
 """
 Focus irradiance mapping from knife-edge scans or sampled radial profiles.
 

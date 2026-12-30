@@ -1,3 +1,4 @@
+# Copyright (c) 2026 John Beimfohr. All rights reserved.
 """
 Viability analysis for Stage 3–4: spatial specificity and dose-matched comparisons.
 
