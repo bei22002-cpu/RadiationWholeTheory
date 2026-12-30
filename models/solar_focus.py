@@ -1,3 +1,4 @@
+# Copyright (c) 2026 John Beimfohr. All rights reserved.
 """
 Solar concentrator dose model for Radiation Whole Theory Stage 1.
 
